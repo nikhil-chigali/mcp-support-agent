@@ -285,4 +285,16 @@ SCENARIO_CUSTOMERS = (
             Line("MUG"),
         ),
     ),
+    # --- Added later. New scenarios go at the end, so existing order ids never move.
+    customer(
+        "Mia Lund",
+        "mia.lund@example.com",
+        order(
+            "r7-two-lines",
+            "Grinder + Dutch oven crushed in one box: $110 + $189 crosses $200 (R7 per order)",
+            delivered(4),
+            Line("GRINDER"),
+            Line("DUTCH-OVEN"),
+        ),
+    ),
 )
