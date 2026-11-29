@@ -15,7 +15,7 @@ The design doc is the source of truth: **Support Desk MCP — Build Spec** (http
 
 ## Status
 
-Phase 1 (store backend), database part. Done: uv workspace with all three packages (only `store` has code), Postgres via docker compose, store models (`store/models.py`), Alembic migration 0001, justfile, schema smoke tests, CI with a required check on `main`, pre-commit and Claude Code hooks, the seed (`store/seed/`). Next: settle R7 scope, then `policy.py` with R1–R8 tests, then the REST API. `mcp_server` and `agent` are empty package skeletons; `docs/` and `evals/` are empty.
+Phase 1 (store backend), database part. Done: uv workspace with all three packages (only `store` has code), Postgres via docker compose, store models (`store/models.py`), Alembic migration 0001, justfile, schema smoke tests, CI with a required check on `main`, pre-commit and Claude Code hooks, the seed (`store/seed/`), the refund policy (`store/policy.py`). Next: the REST API (FastAPI), which reads facts under a lock and calls `policy.py`. `mcp_server` and `agent` are empty package skeletons; `docs/` and `evals/` are empty.
 
 ## Local database
 
@@ -45,6 +45,8 @@ store        FastAPI + Postgres; "the customer's system"; enforces refund policy
 Where responsibilities live:
 - **Money logic is the backend's.** The agent proposes an amount; the store recomputes eligibility and the maximum and rejects anything above it. `store/policy.py` holds R1–R8 and should have 100% test coverage.
 - **R7 (refunds over $200 need a manager) and R8 (never refund past what was paid) are enforced twice**: in policy code and as DB `CHECK` constraints.
+- **R7 scope is per order, running total:** a refund needs `approved_by` when the order's total refunded, including this refund, goes over 20000 cents ($200). That covers store credit and R1 cancels. The refund transaction locks the order row (`SELECT … FOR UPDATE`) before summing. The DB CHECK is per row, so it backs up only the single-row case; splitting a line, spreading across lines and concurrent refunds are caught by `policy.py` and its tests. Not per case: the store doesn't understand cases, and the caller controls `X-Case-Id`.
+- **Rule readings (Store design, Nov 28):** days are calendar days in UTC with delivery as day 0 (R2/R3: 0–30, R5: 31–90, else R6). R4 applies to `lost` at once, or to `shipped` from `expected_by` + 10 days, with no time limit. Damaged = arrived broken; defective = fails in use; the store trusts the agent's `reason`. R2's $50 return threshold is per unit. R3's fee rounds down: `refund = amount - amount // 10`.
 - **Manager approval comes from the server** via `input_required`, so it holds for any MCP host. The agent's yes/no gate on destructive tools is a second, host-side layer.
 - **The model never supplies the fields that make a write safe.** The MCP server fills in the idempotency key (derived from case_id), `approved_by` (from the manager's answer) and `as_of` (the ticket's `created_at`, recorded at `open_case`).
 - **Fault injection lives in the store** (`faults.py`: 429s, 500s, latency, renamed fields) so the server's error handling is exercised for real.
@@ -69,6 +71,11 @@ Where responsibilities live:
 - Scenario rows are inserted first after `RESTART IDENTITY`, so their ids never change. Eval tickets are written against them: treat `scenarios.py` like an API, and update the tickets that use a scenario when you change it.
 - The seed holds the world only, never tickets. The eval harness sends each run's tickets through `POST /v1/admin/reset`, so the store never reads `evals/` and the expected answers never reach the database.
 - `just seed` wipes the dev database and prints where each scenario landed (order id, email).
+- New scenarios are appended at the end of `SCENARIO_CUSTOMERS`, so existing order ids never move. Each one also gets a row in `SCENARIO_OUTCOMES` in `tests/test_policy.py`; a test fails if any scenario has no expected outcome.
+
+## Refund policy
+
+`store/policy.py` is pure: no database, clock or HTTP. The API reads `ItemFacts` (with the order row locked), then calls `check_eligibility` (read-only), or `plan_refund`, `plan_replacement` or `plan_cancel` before a write. A refusal raises `PolicyError(code, message, **details)`; `code` is the API error code. `rule` and `method` always come from the policy, never from the caller.
 
 ## Database migrations (Alembic, SQLAlchemy 2.0)
 
@@ -94,6 +101,7 @@ just migration-check   # on store_test only: base → head → alembic check →
 just lint              # ruff check + ruff format --check + lint-imports
 just fmt               # ruff format + ruff check --fix
 just test [args]       # uv run pytest packages [args]
+just test-cov          # all tests; fails unless store/policy.py has 100% line + branch coverage
 ```
 
 Single test: `just test packages/store/tests/test_policy.py::test_name`.
@@ -106,7 +114,7 @@ Planned recipes from the design doc, added when their code exists: `serve-store`
 
 `.pre-commit-config.yaml` runs on every `git commit`, on staged files only: file hygiene (whitespace, final newline, YAML/TOML syntax, merge markers, large files, private keys), ruff check --fix and ruff format, lint-imports, `uv lock --check`, and hard blocks on `.env*` (except `.env.example`) and `evals/tickets/holdout*`. Ruff and import-linter run via `uv run --frozen`, so their versions come from `uv.lock`, not from the hook config. A fixer that changes a file fails the commit: re-stage and commit again. Install once per clone with `uv run pre-commit install`. No tests or DB checks here; those are CI's.
 
-`.github/workflows/ci.yml` runs one job, `check`, on every PR and on pushes to `main`: `uv sync` (with `UV_LOCKED=1`, so a stale `uv.lock` fails), `pre-commit run --all-files`, `just lint`, `just up` (a fresh Postgres runs the init script), `just migration-check`, `just test` (with Postgres up, so database tests run). Reproduce a failure locally with the same recipes; read CI logs with `gh run view --log-failed`.
+`.github/workflows/ci.yml` runs one job, `check`, on every PR and on pushes to `main`: `uv sync` (with `UV_LOCKED=1`, so a stale `uv.lock` fails), `pre-commit run --all-files`, `just lint`, `just up` (a fresh Postgres runs the init script), `just migration-check`, `just test-cov` (with Postgres up, so database tests run; fails below 100% coverage of `policy.py`). Reproduce a failure locally with the same recipes; read CI logs with `gh run view --log-failed`.
 
 - Actions are pinned to full commit SHAs with a version comment. `astral-sh/setup-uv` publishes no floating major tag, so `@v10` doesn't resolve.
 - A ruleset on `main` blocks direct pushes, force-pushes and deletion, and requires a PR whose `check` passed on a branch up to date with `main`. Work on a branch. If the job is renamed, update the required check in the ruleset too, or PRs will wait forever.
@@ -130,7 +138,6 @@ These guards stop mistakes, not a determined command; CI and the `main` ruleset 
 ## Open decisions
 
 Record the outcome in the design doc when settled.
-- R7 scope: per refund row, per item total, or per case (the DB check is per row; split refunds or multi-item cancels can slip past it). Decide before writing `policy.py`.
 - MCP SDK support for spec 2026-07-28 (`input_required`, `server/discover`); fall back to 2025-11-25 if needed.
 
 Settled (recorded in the design doc, Nov 22):
@@ -142,3 +149,9 @@ Settled Nov 24 (see Seed):
 - Eval tickets reach the `tickets` table through the harness (`POST /v1/admin/reset` with the run's tickets), not the seed.
 - Seed dates are offsets from `ANCHOR` = `FROZEN_NOW` = 2026-06-01 12:00 UTC.
 - The seed includes multi-quantity lines.
+
+Settled Nov 27:
+- R7 scope: per order, running total (see Architecture).
+
+Settled Nov 28:
+- The rule readings: day counting, R4 at day 10, damaged vs defective, the per-unit $50 threshold, the R3 fee rounding (see Architecture).

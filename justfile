@@ -59,3 +59,7 @@ fmt:
 # Run tests; extra args go to pytest, e.g. `just test -k refund`
 test *args:
     uv run pytest packages {{args}}
+
+# All tests, failing unless policy.py has 100% line and branch coverage (CI runs this)
+test-cov:
+    uv run pytest packages --cov=store.policy --cov-branch --cov-report=term-missing --cov-fail-under=100
