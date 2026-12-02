@@ -45,6 +45,10 @@ migration-check:
 
 # --- Code -------------------------------------------------------------------
 
+# Regenerate docs/openapi.json from the store's FastAPI app (commit it with the change)
+openapi:
+    uv run python -m store.api.openapi docs/openapi.json
+
 # Lint, check formatting, and enforce the package boundaries
 lint:
     uv run ruff check .

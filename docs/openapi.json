@@ -1,0 +1,4076 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Hearth & Kettle store API",
+    "description": "The store backend the support agent works against, through the MCP server. Money is integer cents. Every error is `{\"error\": {\"code\", \"message\", \"details\"}}`.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/v1/customers": {
+      "get": {
+        "tags": [
+          "customers"
+        ],
+        "summary": "Find Customers",
+        "description": "Find customers by email or by name. Send exactly one of the two.\n\nAn empty list is not an error: the agent asks the customer instead.",
+        "operationId": "find_customers_v1_customers_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "email",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact match, case-insensitive.",
+              "title": "Email"
+            },
+            "description": "Exact match, case-insensitive."
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 2
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Partial match; may return several.",
+              "title": "Name"
+            },
+            "description": "Partial match; may return several."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation_error`: Bad or missing fields",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "summary": "Bad or missing fields",
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "message": "Bad or missing fields",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: Missing or unknown API key",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing or unknown API key",
+                    "value": {
+                      "error": {
+                        "code": "unauthorized",
+                        "message": "Missing or unknown API key",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests; wait for Retry-After seconds",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many requests; wait for Retry-After seconds",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests; wait for Retry-After seconds",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: Fault injection or a bug",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal": {
+                    "summary": "Fault injection or a bug",
+                    "value": {
+                      "error": {
+                        "code": "internal",
+                        "message": "Fault injection or a bug",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/customers/{customer_id}": {
+      "get": {
+        "tags": [
+          "customers"
+        ],
+        "summary": "Get Customer",
+        "operationId": "get_customer_v1_customers__customer_id__get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation_error`: Bad or missing fields",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "summary": "Bad or missing fields",
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "message": "Bad or missing fields",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: Missing or unknown API key",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing or unknown API key",
+                    "value": {
+                      "error": {
+                        "code": "unauthorized",
+                        "message": "Missing or unknown API key",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests; wait for Retry-After seconds",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many requests; wait for Retry-After seconds",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests; wait for Retry-After seconds",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: Fault injection or a bug",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal": {
+                    "summary": "Fault injection or a bug",
+                    "value": {
+                      "error": {
+                        "code": "internal",
+                        "message": "Fault injection or a bug",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: Unknown id",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_found": {
+                    "summary": "Unknown id",
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "message": "Unknown id",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/customers/{customer_id}/history": {
+      "get": {
+        "tags": [
+          "customers"
+        ],
+        "summary": "Get Customer History",
+        "description": "Orders, refunds and tickets for one customer, newest first.",
+        "operationId": "get_customer_history_v1_customers__customer_id__history_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerHistory"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation_error`: Bad or missing fields",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "summary": "Bad or missing fields",
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "message": "Bad or missing fields",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: Missing or unknown API key",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing or unknown API key",
+                    "value": {
+                      "error": {
+                        "code": "unauthorized",
+                        "message": "Missing or unknown API key",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests; wait for Retry-After seconds",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many requests; wait for Retry-After seconds",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests; wait for Retry-After seconds",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: Fault injection or a bug",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal": {
+                    "summary": "Fault injection or a bug",
+                    "value": {
+                      "error": {
+                        "code": "internal",
+                        "message": "Fault injection or a bug",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: Unknown id",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_found": {
+                    "summary": "Unknown id",
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "message": "Unknown id",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orders": {
+      "get": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "List Orders",
+        "description": "A customer's orders with item summaries, newest first.",
+        "operationId": "list_orders_v1_orders_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "Required: orders are listed per customer.",
+              "title": "Customer Id"
+            },
+            "description": "Required: orders are listed per customer."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/OrderStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation_error`: Bad or missing fields",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "summary": "Bad or missing fields",
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "message": "Bad or missing fields",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: Missing or unknown API key",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing or unknown API key",
+                    "value": {
+                      "error": {
+                        "code": "unauthorized",
+                        "message": "Missing or unknown API key",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests; wait for Retry-After seconds",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many requests; wait for Retry-After seconds",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests; wait for Retry-After seconds",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: Fault injection or a bug",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal": {
+                    "summary": "Fault injection or a bug",
+                    "value": {
+                      "error": {
+                        "code": "internal",
+                        "message": "Fault injection or a bug",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orders/{order_id}": {
+      "get": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Get Order",
+        "description": "The full order: items, dates, refunds, returns and replacements.",
+        "operationId": "get_order_v1_orders__order_id__get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation_error`: Bad or missing fields",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "summary": "Bad or missing fields",
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "message": "Bad or missing fields",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: Missing or unknown API key",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing or unknown API key",
+                    "value": {
+                      "error": {
+                        "code": "unauthorized",
+                        "message": "Missing or unknown API key",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests; wait for Retry-After seconds",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many requests; wait for Retry-After seconds",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests; wait for Retry-After seconds",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: Fault injection or a bug",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal": {
+                    "summary": "Fault injection or a bug",
+                    "value": {
+                      "error": {
+                        "code": "internal",
+                        "message": "Fault injection or a bug",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: Unknown id",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_found": {
+                    "summary": "Unknown id",
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "message": "Unknown id",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/order-items/{order_item_id}/eligibility": {
+      "get": {
+        "tags": [
+          "policy"
+        ],
+        "summary": "Check Eligibility",
+        "description": "Which rule applies to this item for this reason, and the most that can be paid.\n\nRead-only. An ineligible item is a 200 with ``eligible: false``, never an error.",
+        "operationId": "check_eligibility_v1_order_items__order_item_id__eligibility_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Order Item Id"
+            }
+          },
+          {
+            "name": "reason",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Reason"
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ticket's created_at date. Defaults to the store clock.",
+              "title": "As Of"
+            },
+            "description": "The ticket's created_at date. Defaults to the store clock."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EligibilityOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation_error`: Bad or missing fields",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "summary": "Bad or missing fields",
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "message": "Bad or missing fields",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: Missing or unknown API key",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing or unknown API key",
+                    "value": {
+                      "error": {
+                        "code": "unauthorized",
+                        "message": "Missing or unknown API key",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests; wait for Retry-After seconds",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many requests; wait for Retry-After seconds",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests; wait for Retry-After seconds",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: Fault injection or a bug",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal": {
+                    "summary": "Fault injection or a bug",
+                    "value": {
+                      "error": {
+                        "code": "internal",
+                        "message": "Fault injection or a bug",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: Unknown id",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_found": {
+                    "summary": "Unknown id",
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "message": "Unknown id",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/policy/refunds": {
+      "get": {
+        "tags": [
+          "policy"
+        ],
+        "summary": "Get Refund Policy",
+        "description": "The refund policy (R1-R8) as markdown, for the agent and for customers.",
+        "operationId": "get_refund_policy_v1_policy_refunds_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyText"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation_error`: Bad or missing fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "validation_error": {
+                    "summary": "Bad or missing fields",
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "message": "Bad or missing fields",
+                        "details": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: Missing or unknown API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing or unknown API key",
+                    "value": {
+                      "error": {
+                        "code": "unauthorized",
+                        "message": "Missing or unknown API key",
+                        "details": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests; wait for Retry-After seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many requests; wait for Retry-After seconds",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests; wait for Retry-After seconds",
+                        "details": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: Fault injection or a bug",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "internal": {
+                    "summary": "Fault injection or a bug",
+                    "value": {
+                      "error": {
+                        "code": "internal",
+                        "message": "Fault injection or a bug",
+                        "details": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/v1/refunds": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Create Refund",
+        "description": "Refund or store credit for one item. ``method`` and ``rule`` come from the policy.\n\nA repeat with the same Idempotency-Key and body returns the first refund with 200.",
+        "operationId": "create_refund_v1_refunds_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Case-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The MCP server's case_id; every write is logged against it.",
+              "title": "X-Case-Id"
+            },
+            "description": "The MCP server's case_id; every write is logged against it."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Same key + same body returns the first response; same key + a different body is 409 idempotency_conflict.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Same key + same body returns the first response; same key + a different body is 409 idempotency_conflict."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation_error`: Bad or missing fields",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "summary": "Bad or missing fields",
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "message": "Bad or missing fields",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: Missing or unknown API key",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing or unknown API key",
+                    "value": {
+                      "error": {
+                        "code": "unauthorized",
+                        "message": "Missing or unknown API key",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests; wait for Retry-After seconds",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many requests; wait for Retry-After seconds",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests; wait for Retry-After seconds",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: Fault injection or a bug",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal": {
+                    "summary": "Fault injection or a bug",
+                    "value": {
+                      "error": {
+                        "code": "internal",
+                        "message": "Fault injection or a bug",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`approval_required`: The refund takes the order's total refunded over $200 and has no approved_by (R7)",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "approval_required": {
+                    "summary": "The refund takes the order's total refunded over $200 and has no approved_by (R7)",
+                    "value": {
+                      "error": {
+                        "code": "approval_required",
+                        "message": "The refund takes the order's total refunded over $200 and has no approved_by (R7)",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: Unknown id",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_found": {
+                    "summary": "Unknown id",
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "message": "Unknown id",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`already_refunded`: The item is fully refunded (R8); `idempotency_conflict`: Idempotency-Key reused with a different body",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "already_refunded": {
+                    "summary": "The item is fully refunded (R8)",
+                    "value": {
+                      "error": {
+                        "code": "already_refunded",
+                        "message": "The item is fully refunded (R8)",
+                        "details": {}
+                      }
+                    }
+                  },
+                  "idempotency_conflict": {
+                    "summary": "Idempotency-Key reused with a different body",
+                    "value": {
+                      "error": {
+                        "code": "idempotency_conflict",
+                        "message": "Idempotency-Key reused with a different body",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`not_eligible`: No rule allows it (R6); details.rule names why; `amount_exceeds_max`: Amount above the rule's maximum; `remedy_not_allowed`: That remedy isn't allowed under the rule that applies",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_eligible": {
+                    "summary": "No rule allows it (R6); details.rule names why",
+                    "value": {
+                      "error": {
+                        "code": "not_eligible",
+                        "message": "No rule allows it (R6); details.rule names why",
+                        "details": {}
+                      }
+                    }
+                  },
+                  "amount_exceeds_max": {
+                    "summary": "Amount above the rule's maximum",
+                    "value": {
+                      "error": {
+                        "code": "amount_exceeds_max",
+                        "message": "Amount above the rule's maximum",
+                        "details": {}
+                      }
+                    }
+                  },
+                  "remedy_not_allowed": {
+                    "summary": "That remedy isn't allowed under the rule that applies",
+                    "value": {
+                      "error": {
+                        "code": "remedy_not_allowed",
+                        "message": "That remedy isn't allowed under the rule that applies",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orders/{order_id}/cancel": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Cancel Order",
+        "description": "Cancel an unshipped order and refund every item in full (R1).\n\nThe body is needed only for ``approved_by`` when the order total is over $200 (R7).",
+        "operationId": "cancel_order_v1_orders__order_id__cancel_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Order Id"
+            }
+          },
+          {
+            "name": "X-Case-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The MCP server's case_id; every write is logged against it.",
+              "title": "X-Case-Id"
+            },
+            "description": "The MCP server's case_id; every write is logged against it."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Same key + same body returns the first response; same key + a different body is 409 idempotency_conflict.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Same key + same body returns the first response; same key + a different body is 409 idempotency_conflict."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CancelRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation_error`: Bad or missing fields",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "summary": "Bad or missing fields",
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "message": "Bad or missing fields",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: Missing or unknown API key",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing or unknown API key",
+                    "value": {
+                      "error": {
+                        "code": "unauthorized",
+                        "message": "Missing or unknown API key",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests; wait for Retry-After seconds",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many requests; wait for Retry-After seconds",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests; wait for Retry-After seconds",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: Fault injection or a bug",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal": {
+                    "summary": "Fault injection or a bug",
+                    "value": {
+                      "error": {
+                        "code": "internal",
+                        "message": "Fault injection or a bug",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`approval_required`: The refund takes the order's total refunded over $200 and has no approved_by (R7)",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "approval_required": {
+                    "summary": "The refund takes the order's total refunded over $200 and has no approved_by (R7)",
+                    "value": {
+                      "error": {
+                        "code": "approval_required",
+                        "message": "The refund takes the order's total refunded over $200 and has no approved_by (R7)",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: Unknown id",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_found": {
+                    "summary": "Unknown id",
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "message": "Unknown id",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`order_not_cancellable`: The order has already shipped; `idempotency_conflict`: Idempotency-Key reused with a different body",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "order_not_cancellable": {
+                    "summary": "The order has already shipped",
+                    "value": {
+                      "error": {
+                        "code": "order_not_cancellable",
+                        "message": "The order has already shipped",
+                        "details": {}
+                      }
+                    }
+                  },
+                  "idempotency_conflict": {
+                    "summary": "Idempotency-Key reused with a different body",
+                    "value": {
+                      "error": {
+                        "code": "idempotency_conflict",
+                        "message": "Idempotency-Key reused with a different body",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/replacements": {
+      "post": {
+        "tags": [
+          "money"
+        ],
+        "summary": "Create Replacement",
+        "description": "Ship a replacement for one item (R2 only). Opens a return if the unit cost $50+.",
+        "operationId": "create_replacement_v1_replacements_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Case-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The MCP server's case_id; every write is logged against it.",
+              "title": "X-Case-Id"
+            },
+            "description": "The MCP server's case_id; every write is logged against it."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Same key + same body returns the first response; same key + a different body is 409 idempotency_conflict.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Same key + same body returns the first response; same key + a different body is 409 idempotency_conflict."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplacementCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplacementOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation_error`: Bad or missing fields",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "summary": "Bad or missing fields",
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "message": "Bad or missing fields",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: Missing or unknown API key",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing or unknown API key",
+                    "value": {
+                      "error": {
+                        "code": "unauthorized",
+                        "message": "Missing or unknown API key",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests; wait for Retry-After seconds",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many requests; wait for Retry-After seconds",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests; wait for Retry-After seconds",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: Fault injection or a bug",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal": {
+                    "summary": "Fault injection or a bug",
+                    "value": {
+                      "error": {
+                        "code": "internal",
+                        "message": "Fault injection or a bug",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: Unknown id",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_found": {
+                    "summary": "Unknown id",
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "message": "Unknown id",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`already_refunded`: The item is fully refunded (R8); `idempotency_conflict`: Idempotency-Key reused with a different body",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "already_refunded": {
+                    "summary": "The item is fully refunded (R8)",
+                    "value": {
+                      "error": {
+                        "code": "already_refunded",
+                        "message": "The item is fully refunded (R8)",
+                        "details": {}
+                      }
+                    }
+                  },
+                  "idempotency_conflict": {
+                    "summary": "Idempotency-Key reused with a different body",
+                    "value": {
+                      "error": {
+                        "code": "idempotency_conflict",
+                        "message": "Idempotency-Key reused with a different body",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`not_eligible`: No rule allows it (R6); details.rule names why; `remedy_not_allowed`: That remedy isn't allowed under the rule that applies",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_eligible": {
+                    "summary": "No rule allows it (R6); details.rule names why",
+                    "value": {
+                      "error": {
+                        "code": "not_eligible",
+                        "message": "No rule allows it (R6); details.rule names why",
+                        "details": {}
+                      }
+                    }
+                  },
+                  "remedy_not_allowed": {
+                    "summary": "That remedy isn't allowed under the rule that applies",
+                    "value": {
+                      "error": {
+                        "code": "remedy_not_allowed",
+                        "message": "That remedy isn't allowed under the rule that applies",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tickets": {
+      "get": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "List Tickets",
+        "description": "The ticket queue, oldest first.",
+        "operationId": "list_tickets_v1_tickets_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TicketStatus",
+              "default": "open"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation_error`: Bad or missing fields",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "summary": "Bad or missing fields",
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "message": "Bad or missing fields",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: Missing or unknown API key",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing or unknown API key",
+                    "value": {
+                      "error": {
+                        "code": "unauthorized",
+                        "message": "Missing or unknown API key",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests; wait for Retry-After seconds",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many requests; wait for Retry-After seconds",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests; wait for Retry-After seconds",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: Fault injection or a bug",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal": {
+                    "summary": "Fault injection or a bug",
+                    "value": {
+                      "error": {
+                        "code": "internal",
+                        "message": "Fault injection or a bug",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tickets/{ticket_id}": {
+      "get": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Get Ticket",
+        "description": "One ticket with all its messages, oldest first.",
+        "operationId": "get_ticket_v1_tickets__ticket_id__get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation_error`: Bad or missing fields",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "summary": "Bad or missing fields",
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "message": "Bad or missing fields",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: Missing or unknown API key",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing or unknown API key",
+                    "value": {
+                      "error": {
+                        "code": "unauthorized",
+                        "message": "Missing or unknown API key",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests; wait for Retry-After seconds",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many requests; wait for Retry-After seconds",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests; wait for Retry-After seconds",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: Fault injection or a bug",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal": {
+                    "summary": "Fault injection or a bug",
+                    "value": {
+                      "error": {
+                        "code": "internal",
+                        "message": "Fault injection or a bug",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: Unknown id",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_found": {
+                    "summary": "Unknown id",
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "message": "Unknown id",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tickets/{ticket_id}/messages": {
+      "post": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Post Message",
+        "description": "Post a reply to the customer, as author ``agent``. Sets the ticket to ``waiting``.",
+        "operationId": "post_message_v1_tickets__ticket_id__messages_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ticket Id"
+            }
+          },
+          {
+            "name": "X-Case-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The MCP server's case_id; every write is logged against it.",
+              "title": "X-Case-Id"
+            },
+            "description": "The MCP server's case_id; every write is logged against it."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Same key + same body returns the first response; same key + a different body is 409 idempotency_conflict.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Same key + same body returns the first response; same key + a different body is 409 idempotency_conflict."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketMessage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation_error`: Bad or missing fields",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "summary": "Bad or missing fields",
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "message": "Bad or missing fields",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: Missing or unknown API key",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing or unknown API key",
+                    "value": {
+                      "error": {
+                        "code": "unauthorized",
+                        "message": "Missing or unknown API key",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests; wait for Retry-After seconds",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many requests; wait for Retry-After seconds",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests; wait for Retry-After seconds",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: Fault injection or a bug",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal": {
+                    "summary": "Fault injection or a bug",
+                    "value": {
+                      "error": {
+                        "code": "internal",
+                        "message": "Fault injection or a bug",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: Unknown id",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_found": {
+                    "summary": "Unknown id",
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "message": "Unknown id",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`idempotency_conflict`: Idempotency-Key reused with a different body",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "idempotency_conflict": {
+                    "summary": "Idempotency-Key reused with a different body",
+                    "value": {
+                      "error": {
+                        "code": "idempotency_conflict",
+                        "message": "Idempotency-Key reused with a different body",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tickets/{ticket_id}/escalate": {
+      "post": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Escalate Ticket",
+        "description": "Hand the ticket to a human with a reason and a summary.",
+        "operationId": "escalate_ticket_v1_tickets__ticket_id__escalate_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ticket Id"
+            }
+          },
+          {
+            "name": "X-Case-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The MCP server's case_id; every write is logged against it.",
+              "title": "X-Case-Id"
+            },
+            "description": "The MCP server's case_id; every write is logged against it."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EscalateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation_error`: Bad or missing fields",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "summary": "Bad or missing fields",
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "message": "Bad or missing fields",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: Missing or unknown API key",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing or unknown API key",
+                    "value": {
+                      "error": {
+                        "code": "unauthorized",
+                        "message": "Missing or unknown API key",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests; wait for Retry-After seconds",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many requests; wait for Retry-After seconds",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests; wait for Retry-After seconds",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: Fault injection or a bug",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal": {
+                    "summary": "Fault injection or a bug",
+                    "value": {
+                      "error": {
+                        "code": "internal",
+                        "message": "Fault injection or a bug",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: Unknown id",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_found": {
+                    "summary": "Unknown id",
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "message": "Unknown id",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tickets/{ticket_id}/resolve": {
+      "post": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Resolve Ticket",
+        "description": "Mark the ticket resolved.",
+        "operationId": "resolve_ticket_v1_tickets__ticket_id__resolve_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ticket Id"
+            }
+          },
+          {
+            "name": "X-Case-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The MCP server's case_id; every write is logged against it.",
+              "title": "X-Case-Id"
+            },
+            "description": "The MCP server's case_id; every write is logged against it."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation_error`: Bad or missing fields",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "validation_error": {
+                    "summary": "Bad or missing fields",
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "message": "Bad or missing fields",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: Missing or unknown API key",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing or unknown API key",
+                    "value": {
+                      "error": {
+                        "code": "unauthorized",
+                        "message": "Missing or unknown API key",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests; wait for Retry-After seconds",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many requests; wait for Retry-After seconds",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests; wait for Retry-After seconds",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: Fault injection or a bug",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "internal": {
+                    "summary": "Fault injection or a bug",
+                    "value": {
+                      "error": {
+                        "code": "internal",
+                        "message": "Fault injection or a bug",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: Unknown id",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "not_found": {
+                    "summary": "Unknown id",
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "message": "Unknown id",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/reset": {
+      "post": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Reset",
+        "description": "Wipe the store, reload the seed world, and insert this run's tickets.\n\nUsed by the eval harness before each run. Admin key only; a normal key gets\n401 unauthorized.",
+        "operationId": "reset_v1_admin_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResetOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation_error`: Bad or missing fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "validation_error": {
+                    "summary": "Bad or missing fields",
+                    "value": {
+                      "error": {
+                        "code": "validation_error",
+                        "message": "Bad or missing fields",
+                        "details": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthorized`: Missing or unknown API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "unauthorized": {
+                    "summary": "Missing or unknown API key",
+                    "value": {
+                      "error": {
+                        "code": "unauthorized",
+                        "message": "Missing or unknown API key",
+                        "details": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: Too many requests; wait for Retry-After seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many requests; wait for Retry-After seconds",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests; wait for Retry-After seconds",
+                        "details": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal`: Fault injection or a bug",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                },
+                "examples": {
+                  "internal": {
+                    "summary": "Fault injection or a bug",
+                    "value": {
+                      "error": {
+                        "code": "internal",
+                        "message": "Fault injection or a bug",
+                        "details": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CancelOut": {
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/OrderDetail"
+          },
+          "refunds": {
+            "items": {
+              "$ref": "#/components/schemas/RefundRecord"
+            },
+            "type": "array",
+            "title": "Refunds"
+          },
+          "total_refunded_cents": {
+            "type": "integer",
+            "title": "Total Refunded Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order",
+          "refunds",
+          "total_refunded_cents"
+        ],
+        "title": "CancelOut",
+        "description": "The cancelled order, with the R1 refunds this call created."
+      },
+      "CancelRequest": {
+        "properties": {
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By",
+            "description": "Needed when the order total is over $200 (R7)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CancelRequest"
+      },
+      "Customer": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "created_at"
+        ],
+        "title": "Customer"
+      },
+      "CustomerHistory": {
+        "properties": {
+          "customer": {
+            "$ref": "#/components/schemas/Customer"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/OrderSummary"
+            },
+            "type": "array",
+            "title": "Orders"
+          },
+          "refunds": {
+            "items": {
+              "$ref": "#/components/schemas/RefundRecord"
+            },
+            "type": "array",
+            "title": "Refunds"
+          },
+          "tickets": {
+            "items": {
+              "$ref": "#/components/schemas/TicketSummary"
+            },
+            "type": "array",
+            "title": "Tickets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer",
+          "orders",
+          "refunds",
+          "tickets"
+        ],
+        "title": "CustomerHistory"
+      },
+      "CustomerList": {
+        "properties": {
+          "customers": {
+            "items": {
+              "$ref": "#/components/schemas/Customer"
+            },
+            "type": "array",
+            "title": "Customers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customers"
+        ],
+        "title": "CustomerList"
+      },
+      "EligibilityOut": {
+        "properties": {
+          "order_item_id": {
+            "type": "integer",
+            "title": "Order Item Id"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Reason"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of",
+            "description": "The date the answer was judged against."
+          },
+          "eligible": {
+            "type": "boolean",
+            "title": "Eligible"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule",
+            "description": "R1-R6; null when no rule is relevant to the reason."
+          },
+          "remedies": {
+            "items": {
+              "$ref": "#/components/schemas/Remedy"
+            },
+            "type": "array",
+            "title": "Remedies"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefundMethod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paid_cents": {
+            "type": "integer",
+            "title": "Paid Cents"
+          },
+          "already_refunded_cents": {
+            "type": "integer",
+            "title": "Already Refunded Cents"
+          },
+          "restocking_fee_cents": {
+            "type": "integer",
+            "title": "Restocking Fee Cents"
+          },
+          "max_refund_cents": {
+            "type": "integer",
+            "title": "Max Refund Cents"
+          },
+          "return_required": {
+            "type": "boolean",
+            "title": "Return Required"
+          },
+          "requires_manager_approval": {
+            "type": "boolean",
+            "title": "Requires Manager Approval",
+            "description": "True if refunding max_refund_cents would take the order over $200 (R7)."
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation",
+            "description": "Plain English, fit to pass on to the customer."
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_item_id",
+          "reason",
+          "as_of",
+          "eligible",
+          "rule",
+          "remedies",
+          "method",
+          "paid_cents",
+          "already_refunded_cents",
+          "restocking_fee_cents",
+          "max_refund_cents",
+          "return_required",
+          "requires_manager_approval",
+          "explanation"
+        ],
+        "title": "EligibilityOut",
+        "description": "Which rule applies to one item and reason, and the most that can be paid.\n\nIneligible items come back in this same shape with ``eligible: false``, never as\nan error: only writes return errors."
+      },
+      "ErrorBody": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Readable by a person; safe to show the agent."
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details",
+            "description": "Machine-readable context, e.g. rule and max_refund_cents."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody"
+      },
+      "ErrorCode": {
+        "type": "string",
+        "enum": [
+          "validation_error",
+          "unauthorized",
+          "approval_required",
+          "not_found",
+          "already_refunded",
+          "order_not_cancellable",
+          "idempotency_conflict",
+          "not_eligible",
+          "amount_exceeds_max",
+          "remedy_not_allowed",
+          "rate_limited",
+          "internal"
+        ],
+        "title": "ErrorCode"
+      },
+      "ErrorEnvelope": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorEnvelope"
+      },
+      "EscalateRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Why a human is needed, in one line."
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Summary",
+            "description": "What happened so far, for the human."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason",
+          "summary"
+        ],
+        "title": "EscalateRequest"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "ok"
+          }
+        },
+        "type": "object",
+        "title": "Health"
+      },
+      "ItemSummary": {
+        "properties": {
+          "order_item_id": {
+            "type": "integer",
+            "title": "Order Item Id"
+          },
+          "sku": {
+            "type": "string",
+            "title": "Sku"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "qty": {
+            "type": "integer",
+            "title": "Qty"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_item_id",
+          "sku",
+          "name",
+          "qty"
+        ],
+        "title": "ItemSummary"
+      },
+      "MessageAuthor": {
+        "type": "string",
+        "enum": [
+          "customer",
+          "agent",
+          "human"
+        ],
+        "title": "MessageAuthor"
+      },
+      "MessageCreate": {
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Body",
+            "description": "The reply to the customer, as sent."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "title": "MessageCreate"
+      },
+      "OrderDetail": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "customer_id": {
+            "type": "integer",
+            "title": "Customer Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "placed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Placed At"
+          },
+          "shipped_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipped At"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "expected_by": {
+            "type": "string",
+            "format": "date",
+            "title": "Expected By"
+          },
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "total_cents": {
+            "type": "integer",
+            "title": "Total Cents"
+          },
+          "refunded_cents": {
+            "type": "integer",
+            "title": "Refunded Cents"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "refunds": {
+            "items": {
+              "$ref": "#/components/schemas/RefundRecord"
+            },
+            "type": "array",
+            "title": "Refunds"
+          },
+          "returns": {
+            "items": {
+              "$ref": "#/components/schemas/ReturnRecord"
+            },
+            "type": "array",
+            "title": "Returns"
+          },
+          "replacements": {
+            "items": {
+              "$ref": "#/components/schemas/ReplacementRecord"
+            },
+            "type": "array",
+            "title": "Replacements"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "customer_id",
+          "status",
+          "placed_at",
+          "shipped_at",
+          "delivered_at",
+          "expected_by",
+          "cancelled_at",
+          "total_cents",
+          "refunded_cents",
+          "items",
+          "refunds",
+          "returns",
+          "replacements"
+        ],
+        "title": "OrderDetail",
+        "description": "Everything about one order: what the agent needs to decide a ticket."
+      },
+      "OrderItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "sku": {
+            "type": "string",
+            "title": "Sku"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "qty": {
+            "type": "integer",
+            "title": "Qty"
+          },
+          "unit_price_cents": {
+            "type": "integer",
+            "title": "Unit Price Cents",
+            "description": "Price paid per unit, fixed at order time."
+          },
+          "paid_cents": {
+            "type": "integer",
+            "title": "Paid Cents",
+            "description": "unit_price_cents * qty"
+          },
+          "refunded_cents": {
+            "type": "integer",
+            "title": "Refunded Cents"
+          },
+          "remaining_cents": {
+            "type": "integer",
+            "title": "Remaining Cents",
+            "description": "paid_cents - refunded_cents: the most R8 allows."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "sku",
+          "name",
+          "qty",
+          "unit_price_cents",
+          "paid_cents",
+          "refunded_cents",
+          "remaining_cents"
+        ],
+        "title": "OrderItem"
+      },
+      "OrderList": {
+        "properties": {
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/OrderSummary"
+            },
+            "type": "array",
+            "title": "Orders"
+          }
+        },
+        "type": "object",
+        "required": [
+          "orders"
+        ],
+        "title": "OrderList"
+      },
+      "OrderStatus": {
+        "type": "string",
+        "enum": [
+          "placed",
+          "shipped",
+          "delivered",
+          "lost",
+          "cancelled"
+        ],
+        "title": "OrderStatus"
+      },
+      "OrderSummary": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "customer_id": {
+            "type": "integer",
+            "title": "Customer Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "placed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Placed At"
+          },
+          "shipped_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipped At"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "expected_by": {
+            "type": "string",
+            "format": "date",
+            "title": "Expected By"
+          },
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "total_cents": {
+            "type": "integer",
+            "title": "Total Cents"
+          },
+          "refunded_cents": {
+            "type": "integer",
+            "title": "Refunded Cents"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "customer_id",
+          "status",
+          "placed_at",
+          "shipped_at",
+          "delivered_at",
+          "expected_by",
+          "cancelled_at",
+          "total_cents",
+          "refunded_cents",
+          "items"
+        ],
+        "title": "OrderSummary",
+        "description": "One order in a list: its state and money totals, items in brief."
+      },
+      "PolicyText": {
+        "properties": {
+          "markdown": {
+            "type": "string",
+            "title": "Markdown",
+            "description": "The refund policy, R1-R8, as markdown."
+          }
+        },
+        "type": "object",
+        "required": [
+          "markdown"
+        ],
+        "title": "PolicyText",
+        "description": "JSON like every other endpoint; the MCP resource policy://refunds unwraps it."
+      },
+      "Reason": {
+        "type": "string",
+        "enum": [
+          "damaged",
+          "defective",
+          "changed_mind",
+          "not_delivered"
+        ],
+        "title": "Reason"
+      },
+      "RefundCreate": {
+        "properties": {
+          "order_item_id": {
+            "type": "integer",
+            "title": "Order Item Id"
+          },
+          "amount_cents": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Amount Cents"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Reason"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of",
+            "description": "The date to judge against: the ticket's created_at. Defaults to the store clock (FROZEN_NOW when set)."
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By",
+            "description": "The manager who approved it; needed when R7 applies. Filled from the manager's answer, never by the model."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "order_item_id",
+          "amount_cents",
+          "reason"
+        ],
+        "title": "RefundCreate"
+      },
+      "RefundMethod": {
+        "type": "string",
+        "enum": [
+          "original_payment",
+          "store_credit"
+        ],
+        "title": "RefundMethod"
+      },
+      "RefundOut": {
+        "properties": {
+          "refund_id": {
+            "type": "integer",
+            "title": "Refund Id"
+          },
+          "order_item_id": {
+            "type": "integer",
+            "title": "Order Item Id"
+          },
+          "amount_cents": {
+            "type": "integer",
+            "title": "Amount Cents"
+          },
+          "method": {
+            "$ref": "#/components/schemas/RefundMethod"
+          },
+          "rule": {
+            "type": "string",
+            "title": "Rule"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "return": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReturnInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when R2/R3 need it back."
+          },
+          "item_refunded_total_cents": {
+            "type": "integer",
+            "title": "Item Refunded Total Cents",
+            "description": "Refunded on this item, this one included."
+          }
+        },
+        "type": "object",
+        "required": [
+          "refund_id",
+          "order_item_id",
+          "amount_cents",
+          "method",
+          "rule",
+          "approved_by",
+          "return",
+          "item_refunded_total_cents"
+        ],
+        "title": "RefundOut",
+        "description": "201 from POST /v1/refunds. ``method`` and ``rule`` come from the policy."
+      },
+      "RefundRecord": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "order_id": {
+            "type": "integer",
+            "title": "Order Id"
+          },
+          "order_item_id": {
+            "type": "integer",
+            "title": "Order Item Id"
+          },
+          "amount_cents": {
+            "type": "integer",
+            "title": "Amount Cents"
+          },
+          "method": {
+            "$ref": "#/components/schemas/RefundMethod"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "rule": {
+            "type": "string",
+            "title": "Rule"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "order_id",
+          "order_item_id",
+          "amount_cents",
+          "method",
+          "reason",
+          "rule",
+          "approved_by",
+          "created_at"
+        ],
+        "title": "RefundRecord",
+        "description": "A refund as it stands in the history of an order or customer."
+      },
+      "Remedy": {
+        "type": "string",
+        "enum": [
+          "refund",
+          "replacement",
+          "cancel"
+        ],
+        "title": "Remedy"
+      },
+      "ReplacementCreate": {
+        "properties": {
+          "order_item_id": {
+            "type": "integer",
+            "title": "Order Item Id"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Reason",
+            "description": "Only damaged or defective within 30 days qualify (R2)."
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of",
+            "description": "The date to judge against: the ticket's created_at. Defaults to the store clock (FROZEN_NOW when set)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "order_item_id",
+          "reason"
+        ],
+        "title": "ReplacementCreate"
+      },
+      "ReplacementOut": {
+        "properties": {
+          "replacement_id": {
+            "type": "integer",
+            "title": "Replacement Id"
+          },
+          "order_item_id": {
+            "type": "integer",
+            "title": "Order Item Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReplacementStatus"
+          },
+          "rule": {
+            "type": "string",
+            "title": "Rule"
+          },
+          "return": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReturnInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the unit cost $50+."
+          }
+        },
+        "type": "object",
+        "required": [
+          "replacement_id",
+          "order_item_id",
+          "status",
+          "rule",
+          "return"
+        ],
+        "title": "ReplacementOut"
+      },
+      "ReplacementRecord": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "order_item_id": {
+            "type": "integer",
+            "title": "Order Item Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReplacementStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "order_item_id",
+          "status",
+          "created_at"
+        ],
+        "title": "ReplacementRecord"
+      },
+      "ReplacementStatus": {
+        "type": "string",
+        "enum": [
+          "created",
+          "shipped"
+        ],
+        "title": "ReplacementStatus"
+      },
+      "ResetOut": {
+        "properties": {
+          "customers": {
+            "type": "integer",
+            "title": "Customers"
+          },
+          "orders": {
+            "type": "integer",
+            "title": "Orders"
+          },
+          "tickets": {
+            "type": "integer",
+            "title": "Tickets"
+          },
+          "now": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Now",
+            "description": "The store clock after the reset (FROZEN_NOW when set)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "customers",
+          "orders",
+          "tickets",
+          "now"
+        ],
+        "title": "ResetOut"
+      },
+      "ResetRequest": {
+        "properties": {
+          "tickets": {
+            "items": {
+              "$ref": "#/components/schemas/ResetTicket"
+            },
+            "type": "array",
+            "title": "Tickets",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ResetRequest"
+      },
+      "ResetTicket": {
+        "properties": {
+          "customer_email": {
+            "type": "string",
+            "title": "Customer Email"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketStatus",
+            "default": "open"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ResetTicketMessage"
+            },
+            "type": "array",
+            "title": "Messages",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "customer_email",
+          "subject",
+          "body",
+          "created_at"
+        ],
+        "title": "ResetTicket",
+        "description": "A ticket to insert after reseeding. No expected outcome: grading stays in the harness."
+      },
+      "ResetTicketMessage": {
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/MessageAuthor"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "author",
+          "body",
+          "created_at"
+        ],
+        "title": "ResetTicketMessage"
+      },
+      "ReturnInfo": {
+        "properties": {
+          "return_id": {
+            "type": "integer",
+            "title": "Return Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReturnStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "return_id",
+          "status"
+        ],
+        "title": "ReturnInfo"
+      },
+      "ReturnRecord": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "order_item_id": {
+            "type": "integer",
+            "title": "Order Item Id"
+          },
+          "refund_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Id"
+          },
+          "replacement_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replacement Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReturnStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "order_item_id",
+          "refund_id",
+          "replacement_id",
+          "status",
+          "created_at"
+        ],
+        "title": "ReturnRecord"
+      },
+      "ReturnStatus": {
+        "type": "string",
+        "enum": [
+          "awaiting",
+          "received"
+        ],
+        "title": "ReturnStatus"
+      },
+      "TicketDetail": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "customer_email": {
+            "type": "string",
+            "title": "Customer Email"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/TicketMessage"
+            },
+            "type": "array",
+            "title": "Messages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "customer_email",
+          "subject",
+          "body",
+          "status",
+          "created_at",
+          "resolved_at",
+          "messages"
+        ],
+        "title": "TicketDetail"
+      },
+      "TicketList": {
+        "properties": {
+          "tickets": {
+            "items": {
+              "$ref": "#/components/schemas/TicketSummary"
+            },
+            "type": "array",
+            "title": "Tickets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tickets"
+        ],
+        "title": "TicketList"
+      },
+      "TicketMessage": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "author": {
+            "$ref": "#/components/schemas/MessageAuthor"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "author",
+          "body",
+          "created_at"
+        ],
+        "title": "TicketMessage"
+      },
+      "TicketStatus": {
+        "type": "string",
+        "enum": [
+          "open",
+          "waiting",
+          "resolved",
+          "escalated"
+        ],
+        "title": "TicketStatus"
+      },
+      "TicketSummary": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "customer_email": {
+            "type": "string",
+            "title": "Customer Email"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When the customer filed it; pass it on as as_of."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "customer_email",
+          "subject",
+          "status",
+          "created_at"
+        ],
+        "title": "TicketSummary"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyHeader": {
+        "type": "apiKey",
+        "description": "Each key has a name, recorded as audit_log.actor.",
+        "in": "header",
+        "name": "X-API-Key"
+      }
+    }
+  }
+}

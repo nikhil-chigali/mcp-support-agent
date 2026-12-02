@@ -15,7 +15,7 @@ The design doc is the source of truth: **Support Desk MCP — Build Spec** (http
 
 ## Status
 
-Phase 1 (store backend), database part. Done: uv workspace with all three packages (only `store` has code), Postgres via docker compose, store models (`store/models.py`), Alembic migration 0001, justfile, schema smoke tests, CI with a required check on `main`, pre-commit and Claude Code hooks, the seed (`store/seed/`), the refund policy (`store/policy.py`). Next: the REST API (FastAPI), which reads facts under a lock and calls `policy.py`. `mcp_server` and `agent` are empty package skeletons; `docs/` and `evals/` are empty.
+Phase 1 (store backend), database part. Done: uv workspace with all three packages (only `store` has code), Postgres via docker compose, store models (`store/models.py`), Alembic migration 0001, justfile, schema smoke tests, CI with a required check on `main`, pre-commit and Claude Code hooks, the seed (`store/seed/`), the refund policy (`store/policy.py`), the REST API contract (`store/api/`: schemas, routes and errors, handlers still stubbed) with its generated spec committed as `docs/openapi.json`. Next: implement the handlers, read-only routes first. `mcp_server` and `agent` are empty package skeletons; `evals/` is empty.
 
 ## Local database
 
@@ -77,6 +77,15 @@ Where responsibilities live:
 
 `store/policy.py` is pure: no database, clock or HTTP. The API reads `ItemFacts` (with the order row locked), then calls `check_eligibility` (read-only), or `plan_refund`, `plan_replacement` or `plan_cancel` before a write. A refusal raises `PolicyError(code, message, **details)`; `code` is the API error code. `rule` and `method` always come from the policy, never from the caller.
 
+## Store API
+
+`store/api/` is FastAPI. The code is the contract: `schemas.py` (Pydantic bodies), `routes/` (one module per area of the Store design endpoint table) and `errors.py` generate the OpenAPI spec, which is committed as `docs/openapi.json`. The MCP server's `store_client.py` is written against that file, so it must always match the code: `just openapi` regenerates it, a pre-commit hook regenerates it on any store change (re-stage and commit again), and `test_committed_spec_is_up_to_date` fails in CI if it is stale.
+
+- `ErrorCode` in `errors.py` is the list of API error codes, with their HTTP status. Declare a route's errors with `responses=error_responses(...)`; 400/401/429/500 are declared once on the `/v1` router. Raise `ApiError(code, message, **details)`, or let a `PolicyError` propagate; both leave as the envelope.
+- Bad input is 400 `validation_error`; 422 means only the policy codes (`not_eligible`, `amount_exceeds_max`, `remedy_not_allowed`). `drop_default_422` removes the 422 FastAPI would otherwise list on every route. Request bodies forbid unknown fields.
+- Headers come from `deps.py`: `ApiKeyName` on every `/v1` route, `CaseId` on every ticket and money write, `IdempotencyKey` on the POSTs that create something. `test_api_contract.py` checks all of this against the spec.
+- The contract details beyond the Store design tables (decided Dec 1) are recorded in the Store design tab, section 4.
+
 ## Database migrations (Alembic, SQLAlchemy 2.0)
 
 - One Alembic setup per database: `packages/store/alembic/` and `packages/mcp_server/alembic/`, each with its own version table. Never share a migration history across them.
@@ -102,6 +111,7 @@ just lint              # ruff check + ruff format --check + lint-imports
 just fmt               # ruff format + ruff check --fix
 just test [args]       # uv run pytest packages [args]
 just test-cov          # all tests; fails unless store/policy.py has 100% line + branch coverage
+just openapi           # regenerate docs/openapi.json from the store API (commit it with the change)
 ```
 
 Single test: `just test packages/store/tests/test_policy.py::test_name`.
@@ -112,7 +122,7 @@ Planned recipes from the design doc, added when their code exists: `serve-store`
 
 ## CI and branch rules
 
-`.pre-commit-config.yaml` runs on every `git commit`, on staged files only: file hygiene (whitespace, final newline, YAML/TOML syntax, merge markers, large files, private keys), ruff check --fix and ruff format, lint-imports, `uv lock --check`, and hard blocks on `.env*` (except `.env.example`) and `evals/tickets/holdout*`. Ruff and import-linter run via `uv run --frozen`, so their versions come from `uv.lock`, not from the hook config. A fixer that changes a file fails the commit: re-stage and commit again. Install once per clone with `uv run pre-commit install`. No tests or DB checks here; those are CI's.
+`.pre-commit-config.yaml` runs on every `git commit`, on staged files only: file hygiene (whitespace, final newline, YAML/TOML syntax, merge markers, large files, private keys), ruff check --fix and ruff format, lint-imports, `uv lock --check`, regenerating `docs/openapi.json` when store code changes, and hard blocks on `.env*` (except `.env.example`) and `evals/tickets/holdout*`. Ruff and import-linter run via `uv run --frozen`, so their versions come from `uv.lock`, not from the hook config. A fixer that changes a file fails the commit: re-stage and commit again. Install once per clone with `uv run pre-commit install`. No tests or DB checks here; those are CI's.
 
 `.github/workflows/ci.yml` runs one job, `check`, on every PR and on pushes to `main`: `uv sync` (with `UV_LOCKED=1`, so a stale `uv.lock` fails), `pre-commit run --all-files`, `just lint`, `just up` (a fresh Postgres runs the init script), `just migration-check`, `just test-cov` (with Postgres up, so database tests run; fails below 100% coverage of `policy.py`). Reproduce a failure locally with the same recipes; read CI logs with `gh run view --log-failed`.
 
@@ -155,3 +165,7 @@ Settled Nov 27:
 
 Settled Nov 28:
 - The rule readings: day counting, R4 at day 10, damaged vs defective, the per-unit $50 threshold, the R3 fee rounding (see Architecture).
+
+Settled Dec 1 (see Store API):
+- The API contract details: JSON everywhere (policy text in `{"markdown"}`), 400 for bad input, required `X-Case-Id` and `Idempotency-Key`, 401 for a normal key on admin routes, eligibility echoes `as_of`, `GET /v1/orders` needs `customer_id`, the cancel and reset shapes.
+- The OpenAPI spec is generated from the code and committed, with a drift check, rather than written by hand.
