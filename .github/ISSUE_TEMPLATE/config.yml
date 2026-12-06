@@ -1,0 +1,3 @@
+# Every issue goes through a form, so each one has the same sections.
+# (`gh issue create --body-file` still works from the terminal.)
+blank_issues_enabled: false

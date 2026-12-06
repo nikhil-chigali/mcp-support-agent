@@ -1,0 +1,94 @@
+# Issue form: GitHub renders this as a form under "New issue".
+# Syntax: https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms
+name: Feature
+description: New behaviour in the store, the MCP server, the agent or the evals.
+title: "<area>: <what changes, imperative>"
+labels: ["type/feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One issue per task in the Implementation plan. Keep it small enough for one PR (or a few that all close it).
+        Title like a commit subject: `store: implement the ticket routes`.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Also add the matching `area/*` label.
+      options:
+        - store
+        - mcp_server
+        - agent
+        - evals
+        - repo / tooling
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What changes, in one or two sentences.
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: The problem this solves, or what it unblocks. This is what a reviewer needs most.
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What's in. Bullets.
+      value: |
+        -
+    validations:
+      required: true
+
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: What's deliberately not in, and where it lives instead (another issue or phase).
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Checkable statements; done means every box is ticked. Prefer ones a test can prove.
+      value: |
+        - [ ]
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Technical notes
+      description: Hints for whoever builds it, e.g. which helper to extend, gotchas.
+
+  - type: textarea
+    id: questions
+    attributes:
+      label: Open questions
+      description: Decisions to settle first, each with a proposal. If any, add the `status/needs-decision` label and record the outcome in the design doc.
+      placeholder: |
+        - [ ] **Question?** Options… Proposal: …
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: "`Blocked by #n` / `Blocks #n`."
+
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Design doc sections, code paths, related issues or PRs.
