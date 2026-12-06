@@ -209,9 +209,6 @@ class Refund(Base):
     reason: Mapped[str] = mapped_column(Text)
     rule: Mapped[str] = mapped_column(Text)
     approved_by: Mapped[str | None] = mapped_column(Text)
-    idempotency_key: Mapped[str] = mapped_column(Text, unique=True)
-    # Catches a reused idempotency key sent with a different body.
-    request_hash: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = created_at()
 
 
@@ -224,7 +221,6 @@ class Replacement(Base):
         text_enum(ReplacementStatus, "status"),
         server_default=ReplacementStatus.CREATED.value,
     )
-    idempotency_key: Mapped[str] = mapped_column(Text, unique=True)
     created_at: Mapped[datetime] = created_at()
 
 
@@ -289,3 +285,32 @@ class AuditLog(Base):
     entity_id: Mapped[int | None] = mapped_column(BigInteger)
     payload_json: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = created_at()
+
+
+class IdempotencyRecord(Base):
+    """One per Idempotency-Key a caller has used on a write that succeeded.
+
+    Claimed (inserted) in the same transaction as the write, so a write that fails
+    leaves no record and its key can be used again. Only committed with the
+    response filled in: a replay returns exactly those bytes.
+    """
+
+    __tablename__ = "idempotency_keys"
+    __table_args__ = (
+        # A record is either being written (both null, inside its transaction) or done.
+        CheckConstraint(
+            "(status_code IS NULL) = (response_body IS NULL)", name="response_complete"
+        ),
+    )
+
+    # Scoped per caller: two API keys sending the same string never collide.
+    actor: Mapped[str] = mapped_column(Text, primary_key=True)
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    method: Mapped[str] = mapped_column(Text)
+    path: Mapped[str] = mapped_column(Text)
+    # SHA-256 of method, path and the canonical JSON body: same key + different hash is 409.
+    request_hash: Mapped[str] = mapped_column(Text)
+    status_code: Mapped[int | None] = mapped_column(Integer)
+    # The exact response bytes (TEXT, not JSONB, which would reorder the keys).
+    response_body: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime]

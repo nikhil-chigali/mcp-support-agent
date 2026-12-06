@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from store.api.deps import ApiKeyName, CaseId, IdempotencyKey
+from store.api.deps import ApiKeyName
 from store.api.errors import ErrorCode, error_responses
 from store.api.schemas import (
     EscalateRequest,
@@ -9,6 +9,7 @@ from store.api.schemas import (
     TicketList,
     TicketMessage,
 )
+from store.api.writes import IdempotentWriteContext, WriteContext
 from store.models import TicketStatus
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
@@ -34,9 +35,7 @@ def get_ticket(caller: ApiKeyName, ticket_id: int) -> TicketDetail:
     responses=error_responses(ErrorCode.NOT_FOUND, ErrorCode.IDEMPOTENCY_CONFLICT),
 )
 def post_message(
-    caller: ApiKeyName,
-    case_id: CaseId,
-    idempotency_key: IdempotencyKey,
+    write: IdempotentWriteContext,
     ticket_id: int,
     body: MessageCreate,
 ) -> TicketMessage:
@@ -46,14 +45,12 @@ def post_message(
 
 # Escalate and resolve set a state, so repeating them is harmless: no Idempotency-Key.
 @router.post("/{ticket_id}/escalate", responses=NOT_FOUND)
-def escalate_ticket(
-    caller: ApiKeyName, case_id: CaseId, ticket_id: int, body: EscalateRequest
-) -> TicketDetail:
+def escalate_ticket(write: WriteContext, ticket_id: int, body: EscalateRequest) -> TicketDetail:
     """Hand the ticket to a human with a reason and a summary."""
     raise NotImplementedError
 
 
 @router.post("/{ticket_id}/resolve", responses=NOT_FOUND)
-def resolve_ticket(caller: ApiKeyName, case_id: CaseId, ticket_id: int) -> TicketDetail:
+def resolve_ticket(write: WriteContext, ticket_id: int) -> TicketDetail:
     """Mark the ticket resolved."""
     raise NotImplementedError

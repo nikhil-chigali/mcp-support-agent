@@ -1074,6 +1074,19 @@
         ],
         "parameters": [
           {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Same key + same body replays the first response (same status and body, plus Idempotent-Replayed: true); same key + a different body is 409 idempotency_conflict. Only successful responses are stored, so a refused request can be retried, corrected, with the same key.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Same key + same body replays the first response (same status and body, plus Idempotent-Replayed: true); same key + a different body is 409 idempotency_conflict. Only successful responses are stored, so a refused request can be retried, corrected, with the same key."
+          },
+          {
             "name": "X-Case-Id",
             "in": "header",
             "required": true,
@@ -1085,19 +1098,6 @@
               "title": "X-Case-Id"
             },
             "description": "The MCP server's case_id; every write is logged against it."
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200,
-              "description": "Same key + same body returns the first response; same key + a different body is 409 idempotency_conflict.",
-              "title": "Idempotency-Key"
-            },
-            "description": "Same key + same body returns the first response; same key + a different body is 409 idempotency_conflict."
           }
         ],
         "requestBody": {
@@ -1354,6 +1354,19 @@
             }
           },
           {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Same key + same body replays the first response (same status and body, plus Idempotent-Replayed: true); same key + a different body is 409 idempotency_conflict. Only successful responses are stored, so a refused request can be retried, corrected, with the same key.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Same key + same body replays the first response (same status and body, plus Idempotent-Replayed: true); same key + a different body is 409 idempotency_conflict. Only successful responses are stored, so a refused request can be retried, corrected, with the same key."
+          },
+          {
             "name": "X-Case-Id",
             "in": "header",
             "required": true,
@@ -1365,19 +1378,6 @@
               "title": "X-Case-Id"
             },
             "description": "The MCP server's case_id; every write is logged against it."
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200,
-              "description": "Same key + same body returns the first response; same key + a different body is 409 idempotency_conflict.",
-              "title": "Idempotency-Key"
-            },
-            "description": "Same key + same body returns the first response; same key + a different body is 409 idempotency_conflict."
           }
         ],
         "requestBody": {
@@ -1590,6 +1590,19 @@
         ],
         "parameters": [
           {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Same key + same body replays the first response (same status and body, plus Idempotent-Replayed: true); same key + a different body is 409 idempotency_conflict. Only successful responses are stored, so a refused request can be retried, corrected, with the same key.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Same key + same body replays the first response (same status and body, plus Idempotent-Replayed: true); same key + a different body is 409 idempotency_conflict. Only successful responses are stored, so a refused request can be retried, corrected, with the same key."
+          },
+          {
             "name": "X-Case-Id",
             "in": "header",
             "required": true,
@@ -1601,19 +1614,6 @@
               "title": "X-Case-Id"
             },
             "description": "The MCP server's case_id; every write is logged against it."
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200,
-              "description": "Same key + same body returns the first response; same key + a different body is 409 idempotency_conflict.",
-              "title": "Idempotency-Key"
-            },
-            "description": "Same key + same body returns the first response; same key + a different body is 409 idempotency_conflict."
           }
         ],
         "requestBody": {
@@ -2112,6 +2112,19 @@
             }
           },
           {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Same key + same body replays the first response (same status and body, plus Idempotent-Replayed: true); same key + a different body is 409 idempotency_conflict. Only successful responses are stored, so a refused request can be retried, corrected, with the same key.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Same key + same body replays the first response (same status and body, plus Idempotent-Replayed: true); same key + a different body is 409 idempotency_conflict. Only successful responses are stored, so a refused request can be retried, corrected, with the same key."
+          },
+          {
             "name": "X-Case-Id",
             "in": "header",
             "required": true,
@@ -2123,19 +2136,6 @@
               "title": "X-Case-Id"
             },
             "description": "The MCP server's case_id; every write is logged against it."
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200,
-              "description": "Same key + same body returns the first response; same key + a different body is 409 idempotency_conflict.",
-              "title": "Idempotency-Key"
-            },
-            "description": "Same key + same body returns the first response; same key + a different body is 409 idempotency_conflict."
           }
         ],
         "requestBody": {

@@ -8,8 +8,6 @@ Timestamps are always set explicitly. The server_default now() on created_at
 would stamp seeded rows with the real clock, months after ANCHOR.
 """
 
-import hashlib
-import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -91,15 +89,12 @@ def _write_order(
         )
         session.add(item)
         session.flush()
-        for n, prior in enumerate(line.prior_refunds, start=1):
-            _write_refund(session, item, prior, f"seed-{item.id}-{n}", refunded_at)
+        for prior in line.prior_refunds:
+            _write_refund(session, item, prior, refunded_at)
     return order
 
 
-def _write_refund(
-    session: Session, item: OrderItem, prior: PriorRefund, key: str, at: datetime
-) -> None:
-    body = {"order_item_id": item.id, "amount_cents": prior.amount_cents, "reason": prior.reason}
+def _write_refund(session: Session, item: OrderItem, prior: PriorRefund, at: datetime) -> None:
     refund = Refund(
         order_item_id=item.id,
         amount_cents=prior.amount_cents,
@@ -107,8 +102,6 @@ def _write_refund(
         reason=prior.reason,
         rule=prior.rule,
         approved_by=prior.approved_by,
-        idempotency_key=key,
-        request_hash=hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest(),
         created_at=at,
     )
     session.add(refund)

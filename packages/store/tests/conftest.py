@@ -76,7 +76,13 @@ def app() -> FastAPI:
         frozen_now=ANCHOR,  # the seed's "now": every scenario sits on its boundary
     )
     app.dependency_overrides[get_api_settings] = lambda: settings
+    # Without this, a test that forgets `db` would talk to the dev database.
+    app.dependency_overrides[get_session] = no_database
     return app
+
+
+def no_database():
+    raise AssertionError("This request needs the database: add the `db` fixture to the test.")
 
 
 @pytest.fixture
@@ -113,7 +119,17 @@ def db(app: FastAPI, seeded_engine):
     connection = seeded_engine.connect()
     outer = connection.begin()
     session = Session(bind=connection, join_transaction_mode="create_savepoint")
-    app.dependency_overrides[get_session] = lambda: session
+
+    def request_session():
+        # Like get_session: a handler that raises rolls back. Here that undoes the
+        # request's savepoint only; the test's outer transaction carries on.
+        try:
+            yield session
+        except Exception:
+            session.rollback()
+            raise
+
+    app.dependency_overrides[get_session] = request_session
     try:
         yield session
     finally:

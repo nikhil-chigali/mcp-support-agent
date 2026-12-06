@@ -75,9 +75,18 @@ Now = Annotated[datetime, Depends(get_now)]
 
 
 def get_session() -> Iterator[Session]:
-    """One session per request, closed afterwards. Handlers commit their own writes."""
+    """One session per request. Writes commit through `store.api.writes`.
+
+    If the handler raises (a refusal, a bug), everything it did is rolled back
+    explicitly: a half-written refund, its audit row and its claimed
+    idempotency key all disappear together.
+    """
     with SessionLocal() as session:
-        yield session
+        try:
+            yield session
+        except Exception:
+            session.rollback()
+            raise
 
 
 DbSession = Annotated[Session, Depends(get_session)]
@@ -98,7 +107,9 @@ IdempotencyKey = Annotated[
         alias="Idempotency-Key",
         min_length=1,
         max_length=200,
-        description="Same key + same body returns the first response; same key + a "
-        "different body is 409 idempotency_conflict.",
+        description="Same key + same body replays the first response (same status and "
+        "body, plus Idempotent-Replayed: true); same key + a different body is 409 "
+        "idempotency_conflict. Only successful responses are stored, so a refused "
+        "request can be retried, corrected, with the same key.",
     ),
 ]
