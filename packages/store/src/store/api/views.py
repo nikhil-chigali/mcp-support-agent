@@ -11,6 +11,7 @@ order they happened.
 
 from collections import defaultdict
 from collections.abc import Sequence
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import func, select
@@ -29,6 +30,7 @@ from store.models import (
     Return,
     Ticket,
 )
+from store.policy import Eligibility, ItemFacts, Reason
 
 # --- Customers ------------------------------------------------------------------
 
@@ -216,4 +218,81 @@ def customer_history(session: Session, customer: Customer) -> schemas.CustomerHi
         orders=order_summaries(session, orders),
         refunds=[refund_record(refund, order_id) for refund, order_id in refunds],
         tickets=[schemas.TicketSummary.model_validate(t, from_attributes=True) for t in tickets],
+    )
+
+
+# --- Eligibility ----------------------------------------------------------------
+
+
+def resolve_as_of(as_of: date | None, now: datetime) -> date:
+    """The date to judge against: the caller's as_of, or today on the store clock.
+
+    A ticket can't be filed after today, so a later as_of is a caller bug, not a
+    question the policy should answer.
+    """
+    today = now.astimezone(UTC).date()
+    if as_of is None:
+        return today
+    if as_of > today:
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            f"as_of {as_of} is after the store's date, {today}.",
+            as_of=as_of.isoformat(),
+            today=today.isoformat(),
+        )
+    return as_of
+
+
+def item_facts(session: Session, order_item_id: int) -> ItemFacts:
+    """What the policy needs about one line: the line, its order, and the order's refunds.
+
+    Read-only here. The writes will read the same facts with the order row locked
+    (SELECT ... FOR UPDATE), so two refunds on one order can't both pass R7.
+    """
+    row = session.execute(
+        select(OrderItem, Order)
+        .join(Order, Order.id == OrderItem.order_id)
+        .where(OrderItem.id == order_item_id)
+    ).one_or_none()
+    if row is None:
+        raise ApiError(
+            ErrorCode.NOT_FOUND,
+            f"No order item with id {order_item_id}.",
+            order_item_id=order_item_id,
+        )
+    item, order = row
+    order_refunded = session.scalar(
+        select(func.coalesce(func.sum(OrderItem.refunded_cents), 0)).where(
+            OrderItem.order_id == order.id
+        )
+    )
+    return ItemFacts(
+        order_status=order.status,
+        delivered_at=order.delivered_at,
+        expected_by=order.expected_by,
+        unit_price_cents=item.unit_price_cents,
+        qty=item.qty,
+        refunded_cents=item.refunded_cents,
+        order_refunded_cents=order_refunded or 0,
+    )
+
+
+def eligibility_out(
+    order_item_id: int, reason: Reason, as_of: date, eligibility: Eligibility
+) -> schemas.EligibilityOut:
+    return schemas.EligibilityOut(
+        order_item_id=order_item_id,
+        reason=reason,
+        as_of=as_of,
+        eligible=eligibility.eligible,
+        rule=eligibility.rule,
+        remedies=list(eligibility.remedies),
+        method=eligibility.method,
+        paid_cents=eligibility.paid_cents,
+        already_refunded_cents=eligibility.already_refunded_cents,
+        restocking_fee_cents=eligibility.restocking_fee_cents,
+        max_refund_cents=eligibility.max_refund_cents,
+        return_required=eligibility.return_required,
+        requires_manager_approval=eligibility.requires_manager_approval,
+        explanation=eligibility.explanation,
     )

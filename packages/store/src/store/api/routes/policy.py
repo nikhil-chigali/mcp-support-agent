@@ -3,10 +3,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from store.api.deps import ApiKeyName
+from store.api import views
+from store.api.deps import ApiKeyName, DbSession, Now
 from store.api.errors import ErrorCode, error_responses
 from store.api.schemas import EligibilityOut, PolicyText
 from store.policy import Reason
+from store.policy import check_eligibility as policy_check
 
 router = APIRouter(tags=["policy"])
 
@@ -17,6 +19,8 @@ router = APIRouter(tags=["policy"])
 )
 def check_eligibility(
     caller: ApiKeyName,
+    session: DbSession,
+    now: Now,
     order_item_id: int,
     reason: Reason,
     as_of: Annotated[
@@ -28,7 +32,9 @@ def check_eligibility(
 
     Read-only. An ineligible item is a 200 with ``eligible: false``, never an error.
     """
-    raise NotImplementedError
+    as_of = views.resolve_as_of(as_of, now)
+    facts = views.item_facts(session, order_item_id)
+    return views.eligibility_out(order_item_id, reason, as_of, policy_check(facts, reason, as_of))
 
 
 @router.get("/policy/refunds")
