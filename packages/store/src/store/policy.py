@@ -32,6 +32,7 @@ STORE_CREDIT_WINDOW_DAYS = 90  # R5
 NOT_DELIVERED_GRACE_DAYS = 10  # R4
 RETURN_THRESHOLD_CENTS = 5000  # R2: unit price of $50 or more must come back
 APPROVAL_THRESHOLD_CENTS = 20000  # R7
+RESTOCKING_FEE_PERCENT = 10  # R3, rounded down
 
 
 class Reason(StrEnum):
@@ -133,8 +134,8 @@ def days_since(moment: datetime, as_of: date) -> int:
 
 
 def restocking_fee(amount_cents: int) -> int:
-    """R3: 10%, rounded down in the customer's favor."""
-    return amount_cents // 10
+    """R3: the restocking fee, rounded down in the customer's favor."""
+    return amount_cents * RESTOCKING_FEE_PERCENT // 100
 
 
 def needs_approval(order_refunded_cents: int, amount_cents: int) -> bool:
@@ -191,21 +192,23 @@ def _delivered(facts: ItemFacts, reason: Reason, as_of: date) -> Eligibility:
             return _grant(
                 facts,
                 "R3",
-                f"{when}: change of mind within 30 days, 10% restocking fee, "
+                f"{when}: change of mind within {REFUND_WINDOW_DAYS} days, "
+                f"{RESTOCKING_FEE_PERCENT}% restocking fee, "
                 "the item must be returned.",
                 fee=True,
                 return_required=True,
             )
         needs_return = facts.unit_price_cents >= RETURN_THRESHOLD_CENTS
         return_note = (
-            "the item must be returned ($50 or more)"
+            f"the item must be returned ({usd(RETURN_THRESHOLD_CENTS)} or more)"
             if needs_return
-            else "no return needed (under $50)"
+            else f"no return needed (under {usd(RETURN_THRESHOLD_CENTS)})"
         )
         return _grant(
             facts,
             "R2",
-            f"{when}: {reason} within 30 days, full refund or a replacement; {return_note}.",
+            f"{when}: {reason} within {REFUND_WINDOW_DAYS} days, full refund or a replacement; "
+            f"{return_note}.",
             remedies=(Remedy.REFUND, Remedy.REPLACEMENT),
             return_required=needs_return,
         )
@@ -214,7 +217,8 @@ def _delivered(facts: ItemFacts, reason: Reason, as_of: date) -> Eligibility:
         return _grant(
             facts,
             "R5",
-            f"{when}: defective between 31 and 90 days, store credit only.",
+            f"{when}: defective between {REFUND_WINDOW_DAYS + 1} and "
+            f"{STORE_CREDIT_WINDOW_DAYS} days, store credit only.",
             method=RefundMethod.STORE_CREDIT,
         )
     return _deny(facts, "R6", f"{when}: past the window for {reason}.")
@@ -331,8 +335,8 @@ def plan_refund(
         raise PolicyError(
             "approval_required",
             f"This refund takes the order's total refunded to "
-            f"{usd(facts.order_refunded_cents + amount_cents)}, over $200: "
-            "a manager must approve it.",
+            f"{usd(facts.order_refunded_cents + amount_cents)}, "
+            f"over {usd(APPROVAL_THRESHOLD_CENTS)}: a manager must approve it.",
             order_refunded_cents=facts.order_refunded_cents,
             amount_cents=amount_cents,
             threshold_cents=APPROVAL_THRESHOLD_CENTS,
@@ -371,7 +375,8 @@ def plan_cancel(
     if needs_approval(order_refunded_cents, total) and not approved_by:
         raise PolicyError(
             "approval_required",
-            f"Cancelling refunds {usd(total)}, which takes the order over $200: "
+            f"Cancelling refunds {usd(total)}, which takes the order over "
+            f"{usd(APPROVAL_THRESHOLD_CENTS)}: "
             "a manager must approve it.",
             order_refunded_cents=order_refunded_cents,
             amount_cents=total,

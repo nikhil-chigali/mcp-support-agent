@@ -9,6 +9,7 @@ from store.api.errors import ErrorCode, error_responses
 from store.api.schemas import EligibilityOut, PolicyText
 from store.policy import Reason
 from store.policy import check_eligibility as policy_check
+from store.policy_text import render_refund_policy
 
 router = APIRouter(tags=["policy"])
 
@@ -40,4 +41,4 @@ def check_eligibility(
 @router.get("/policy/refunds")
 def get_refund_policy(caller: ApiKeyName) -> PolicyText:
     """The refund policy (R1-R8) as markdown, for the agent and for customers."""
-    raise NotImplementedError
+    return PolicyText(markdown=render_refund_policy())
