@@ -1,0 +1,55 @@
+name: Bug
+description: Something behaves differently from the design doc, the spec or the tests.
+title: "<area>: <what's wrong>"
+labels: ["type/bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A good bug report lets someone reproduce it in a minute. Never paste API keys, `.env` contents or holdout tickets.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - store
+        - mcp_server
+        - agent
+        - evals
+        - repo / tooling
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Include the exact error, status code or failing test output.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen
+      description: And where that's defined (Store design rule, spec, test).
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Commands from a fresh `just up && just migrate && just seed`, a request, or a failing test name.
+      value: |
+        1.
+    validations:
+      required: true
+
+  - type: input
+    id: commit
+    attributes:
+      label: Commit or branch
+      placeholder: main @ abc1234

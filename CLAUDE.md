@@ -130,12 +130,20 @@ Planned recipes from the design doc, added when their code exists: `serve-store`
 
 ## CI and branch rules
 
-`.pre-commit-config.yaml` runs on every `git commit`, on staged files only: file hygiene (whitespace, final newline, YAML/TOML syntax, merge markers, large files, private keys), ruff check --fix and ruff format, lint-imports, `uv lock --check`, regenerating `docs/openapi.json` when store code changes, and hard blocks on `.env*` (except `.env.example`) and `evals/tickets/holdout*`. Ruff and import-linter run via `uv run --frozen`, so their versions come from `uv.lock`, not from the hook config. A fixer that changes a file fails the commit: re-stage and commit again. Install once per clone with `uv run pre-commit install`. No tests or DB checks here; those are CI's.
+`.pre-commit-config.yaml` runs on every `git commit`, on staged files only: file hygiene (whitespace, final newline, YAML/TOML syntax, merge markers, large files, private keys), ruff check --fix and ruff format, lint-imports, `uv lock --check`, regenerating `docs/openapi.json` when store code changes, GitHub workflow and issue-form schema checks (`check-jsonschema`), and hard blocks on `.env*` (except `.env.example`) and `evals/tickets/holdout*`. Ruff and import-linter run via `uv run --frozen`, so their versions come from `uv.lock`, not from the hook config. A fixer that changes a file fails the commit: re-stage and commit again. Install once per clone with `uv run pre-commit install`. No tests or DB checks here; those are CI's.
 
 `.github/workflows/ci.yml` runs one job, `check`, on every PR and on pushes to `main`: `uv sync` (with `UV_LOCKED=1`, so a stale `uv.lock` fails), `pre-commit run --all-files`, `just lint`, `just up` (a fresh Postgres runs the init script), `just migration-check`, `just test-cov` (with Postgres up, so database tests run; fails below 100% coverage of `policy.py`). Reproduce a failure locally with the same recipes; read CI logs with `gh run view --log-failed`.
 
 - Actions are pinned to full commit SHAs with a version comment. `astral-sh/setup-uv` publishes no floating major tag, so `@v10` doesn't resolve.
 - A ruleset on `main` blocks direct pushes, force-pushes and deletion, and requires a PR whose `check` passed on a branch up to date with `main`. Work on a branch. If the job is renamed, update the required check in the ruleset too, or PRs will wait forever.
+
+## Issues and PRs
+
+Every implementation-plan task has a GitHub issue (Phase 1: #9–#16, milestone "Phase 1 · Backend"), linked from the plan tab. Labels: `type/feature|chore|bug`, `area/store`, `phase/1-backend`, `status/needs-decision` (open design question; record the outcome in the design doc).
+
+- Issues come from the forms in `.github/ISSUE_TEMPLATE/` (feature, bug, chore; blank issues are off). A feature issue has Summary, Why, Scope, Out of scope, Acceptance criteria, Technical notes, Open questions, Dependencies, References. From the terminal, `gh issue create --body-file` with the same sections.
+- PRs follow `.github/pull_request_template.md`: Summary with `Closes #n` (closes the issue on merge), Changes, Testing, Checklist. With `gh pr create --fill`, write the body afterwards (`gh pr edit <n> --body-file -`); `--fill` uses the commit message, or the branch name when there are several commits.
+- Branch names: `feature/<topic>` or `chore/<topic>`.
 
 ## Claude Code hooks
 

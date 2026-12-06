@@ -1,0 +1,34 @@
+name: Chore
+description: Tooling, config, CI, docs or dependency work; no change in product behaviour.
+title: "<area>: <what changes, imperative>"
+labels: ["type/chore"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What changes.
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What gets easier, safer or faster.
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      value: |
+        - [ ]
+    validations:
+      required: true
+
+  - type: textarea
+    id: references
+    attributes:
+      label: References

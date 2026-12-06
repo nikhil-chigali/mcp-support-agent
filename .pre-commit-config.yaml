@@ -45,6 +45,23 @@ repos:
       # A fixer like ruff format: if the spec changes, the commit stops and you
       # re-stage docs/openapi.json. Any store module can shape the spec (schemas
       # reuse the model and policy enums), so it runs on all of them.
+      # GitHub only reports a broken issue form or workflow after it reaches main,
+      # so validate them against GitHub's published JSON schemas before commit.
+      - id: check-github-workflows
+        name: GitHub workflows match their schema
+        entry: uv run --frozen check-jsonschema --builtin-schema vendor.github-workflows
+        language: unsupported
+        files: ^\.github/workflows/.*\.ya?ml$
+      - id: check-issue-forms
+        name: issue forms match their schema
+        entry: uv run --frozen check-jsonschema --builtin-schema vendor.github-issue-forms
+        language: unsupported
+        files: ^\.github/ISSUE_TEMPLATE/(?!config\.yml$).*\.ya?ml$
+      - id: check-issue-config
+        name: issue template config matches its schema
+        entry: uv run --frozen check-jsonschema --builtin-schema vendor.github-issue-config
+        language: unsupported
+        files: ^\.github/ISSUE_TEMPLATE/config\.yml$
       - id: openapi-spec
         name: docs/openapi.json matches the store API
         entry: uv run --frozen python -m store.api.openapi docs/openapi.json

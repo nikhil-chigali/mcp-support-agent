@@ -39,6 +39,7 @@ It's a learning project, built one small, tested step at a time, from database t
 - [Guardrails](#guardrails)
 - [Repository layout](#repository-layout)
 - [Conventions](#conventions)
+- [Contributing](#contributing)
 - [License](#license)
 
 ## How it fits together
@@ -180,7 +181,7 @@ Mistakes are caught as early and as cheaply as possible. Each layer is a backsto
 | on every edit by Claude Code | `.claude/hooks/format_python.py` | formats the edited file and sorts its imports |
 | before Claude Code runs a shell command | `.claude/hooks/guard_bash.py` | blocks reading `.env`, touching holdout tickets, `docker compose down -v`, `DROP`, and downgrades outside `store_test` |
 | when Claude Code finishes a turn | `.claude/hooks/stop_gate.py` | `just lint` and `just test` if anything changed; a failure sends it back to fix |
-| on `git commit` | `.pre-commit-config.yaml` | whitespace and file hygiene, ruff, import boundaries, `uv.lock` in sync, `docs/openapi.json` regenerated, no `.env` or holdout files |
+| on `git commit` | `.pre-commit-config.yaml` | whitespace and file hygiene, ruff, import boundaries, `uv.lock` in sync, `docs/openapi.json` regenerated, workflow and issue-form schemas, no `.env` or holdout files |
 | on every PR | `.github/workflows/ci.yml` | all hooks on all files, lint, a fresh Postgres, `just migration-check`, `just test-cov` |
 | on merge | branch ruleset on `main` | no direct pushes; a PR whose CI passed on a branch up to date with `main` |
 
@@ -218,6 +219,10 @@ Mistakes are caught as early and as cheaply as possible. Each layer is a backsto
 - **Every write is idempotent** (`Idempotency-Key`) and traced to its support case (`X-Case-Id` → audit log).
 - **The spec is generated, not written:** change the Pydantic models and run `just openapi`. A test fails if `docs/openapi.json` is stale.
 - **Holdout eval tickets never enter the repo.** They're the check against tuning the agent to the dev set, and hooks block them.
+
+## Contributing
+
+Work is tracked as GitHub issues, one per task, grouped by phase in milestones. New issues use the forms (feature, bug, chore), and PRs use the template: what and why, `Closes #n`, what was tested. Branch from `main` as `feature/<topic>` or `chore/<topic>`; CI and the ruleset do the rest.
 
 ## License
 
