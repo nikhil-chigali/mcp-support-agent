@@ -49,6 +49,7 @@ addopts = ["--import-mode=importlib"]
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.17.0",
     "import-linter>=2.17",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",

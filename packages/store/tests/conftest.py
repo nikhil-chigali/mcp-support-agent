@@ -6,8 +6,17 @@ import sys
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import create_engine
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
+
+from store.api.app import create_app
+from store.api.deps import get_session
+from store.api.settings import ApiSettings, get_api_settings
+from store.seed import build_world, reset
 
 TEST_DATABASE_URL = os.environ.get(
     "STORE_TEST_DATABASE_URL",
@@ -43,3 +52,57 @@ def test_engine():
     )
     yield engine
     engine.dispose()
+
+
+# --- API ------------------------------------------------------------------------
+
+# Test-only keys; the store reads real ones from STORE_API_KEYS / STORE_ADMIN_API_KEY.
+MCP_KEY = "test-mcp-server-key"
+ADMIN_KEY = "test-admin-key-0000"
+AUTH = {"X-API-Key": MCP_KEY}
+ADMIN_AUTH = {"X-API-Key": ADMIN_KEY}
+
+
+@pytest.fixture
+def app() -> FastAPI:
+    """A fresh app with test keys. Add `db` to a test to give it the seeded database too."""
+    app = create_app()
+    settings = ApiSettings(
+        api_keys={"mcp-server": SecretStr(MCP_KEY)}, admin_api_key=SecretStr(ADMIN_KEY)
+    )
+    app.dependency_overrides[get_api_settings] = lambda: settings
+    return app
+
+
+@pytest.fixture
+def client(app: FastAPI) -> TestClient:
+    return TestClient(app)
+
+
+@pytest.fixture(scope="module")
+def seeded_engine(test_engine):
+    """store_test loaded with the seed world, once per test module."""
+    with Session(test_engine) as session, session.begin():
+        reset(session, build_world())
+    return test_engine
+
+
+@pytest.fixture
+def db(app: FastAPI, seeded_engine):
+    """A session inside a transaction that is rolled back after the test.
+
+    The app's requests use this same session, so a test sees its own writes and the
+    next test starts from the clean seed again. join_transaction_mode="create_savepoint"
+    turns a handler's session.commit() into a savepoint release, so the outer
+    transaction (and the rollback) stays in charge.
+    """
+    connection = seeded_engine.connect()
+    outer = connection.begin()
+    session = Session(bind=connection, join_transaction_mode="create_savepoint")
+    app.dependency_overrides[get_session] = lambda: session
+    try:
+        yield session
+    finally:
+        session.close()
+        outer.rollback()
+        connection.close()

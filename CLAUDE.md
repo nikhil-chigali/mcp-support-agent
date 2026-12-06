@@ -8,14 +8,16 @@ An MCP server wrapping a fake kitchenware store's API (Hearth & Kettle), plus a 
 
 This is a personal learning project for practising database → API → MCP → agent skills. Work proceeds one small, runnable step at a time. **The user decides per step whether they write the code or Claude does** — ask if it isn't clear, and when the user writes code, guide and review rather than taking over.
 
-The design doc is the source of truth: **Support Desk MCP — Build Spec** (https://claude.ai/artifact/KHSMopoMYZ77Jn91qUa2vg). Read it with the Claude Docs tools, not web fetch. It has three tabs:
+The design doc is the source of truth: **Support Desk MCP — Build Spec** (https://claude.ai/artifact/KHSMopoMYZ77Jn91qUa2vg). Read it with the Claude Docs tools, not web fetch. Its tabs:
 - *Build Spec* — goals, MCP tools/resources/prompts, agent loop, evals, phased build plan.
+- *Implementation plan* — every task by phase as a checklist; ticked when its PR merges, and the first unticked task is next. Tick tasks (and split a phase into tasks when we reach it) as work lands.
 - *Store design* — business rules R1–R8, DB schema SQL, REST endpoints, error codes. Wins over Build Spec where they disagree.
 - *Repo setup* — layout, boundary rule, justfile, Alembic conventions.
+- *Learnings* — the user's visual cheat sheets; propose additions and get a yes before writing.
 
 ## Status
 
-Phase 1 (store backend), database part. Done: uv workspace with all three packages (only `store` has code), Postgres via docker compose, store models (`store/models.py`), Alembic migration 0001, justfile, schema smoke tests, CI with a required check on `main`, pre-commit and Claude Code hooks, the seed (`store/seed/`), the refund policy (`store/policy.py`), the REST API contract (`store/api/`: schemas, routes and errors, handlers still stubbed) with its generated spec committed as `docs/openapi.json`. Next: implement the handlers, read-only routes first. `mcp_server` and `agent` are empty package skeletons; `evals/` is empty.
+Phase 1 (store backend), database part. Done: uv workspace with all three packages (only `store` has code), Postgres via docker compose, store models (`store/models.py`), Alembic migration 0001, justfile, schema smoke tests, CI with a required check on `main`, pre-commit and Claude Code hooks, the seed (`store/seed/`), the refund policy (`store/policy.py`), the REST API contract (`store/api/`: schemas, routes and errors) with its generated spec committed as `docs/openapi.json`, API-key auth. Handlers are still stubbed. Next: the read-only routes (customers, orders). The task list is the design doc's *Implementation plan* tab. `mcp_server` and `agent` are empty package skeletons; `evals/` is empty.
 
 ## Local database
 
@@ -85,6 +87,9 @@ Where responsibilities live:
 - Bad input is 400 `validation_error`; 422 means only the policy codes (`not_eligible`, `amount_exceeds_max`, `remedy_not_allowed`). `drop_default_422` removes the 422 FastAPI would otherwise list on every route. Request bodies forbid unknown fields.
 - Headers come from `deps.py`: `ApiKeyName` on every `/v1` route, `CaseId` on every ticket and money write, `IdempotencyKey` on the POSTs that create something. `test_api_contract.py` checks all of this against the spec.
 - The contract details beyond the Store design tables (decided Dec 1) are recorded in the Store design tab, section 4.
+- API keys come from `STORE_API_KEYS` (JSON, caller name → key; the name becomes `audit_log.actor`) and `STORE_ADMIN_API_KEY` (only `/v1/admin/*`), read by `ApiSettings` in `store/api/settings.py`. Keys are `SecretStr`, 16+ characters, one per caller, compared in constant time. Nothing configured means every request gets 401: the store fails closed. The admin key is not a normal key, and vice versa.
+- Handlers get a database session from `DbSession` (`deps.get_session`) and commit their own writes.
+- API tests (`conftest.py`): `client` is a `TestClient` on a fresh app with test keys; send `AUTH` or `ADMIN_AUTH` as headers. Add the `db` fixture for the seeded `store_test`: each test runs in a transaction that is rolled back, and a handler's `commit()` becomes a savepoint, so tests never see each other's writes. `TestClient` uses `httpx2` (Starlette deprecates plain `httpx`).
 
 ## Database migrations (Alembic, SQLAlchemy 2.0)
 

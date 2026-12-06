@@ -1,13 +1,21 @@
-"""Headers every route shares: who is calling, for which case, and the retry key.
+"""What every route shares: who is calling, for which case, the retry key, and a session.
 
 Declared once here as ``Annotated`` aliases, so each route just lists what it needs
 and the OpenAPI spec shows each header with the same name and description.
 """
 
+from collections.abc import Iterator
+from hmac import compare_digest
 from typing import Annotated
 
 from fastapi import Depends, Header
 from fastapi.security import APIKeyHeader
+from pydantic import SecretStr
+from sqlalchemy.orm import Session
+
+from store.api.errors import ApiError, ErrorCode
+from store.api.settings import ADMIN_NAME, ApiSettings, get_api_settings
+from store.db import SessionLocal
 
 # auto_error=False: a missing key reaches our dependency as None, so the 401 comes
 # back in our error envelope instead of FastAPI's default {"detail": ...} body.
@@ -17,19 +25,49 @@ api_key_header = APIKeyHeader(
     description="Each key has a name, recorded as audit_log.actor.",
 )
 
-
-def require_api_key(key: Annotated[str | None, Depends(api_key_header)]) -> str:
-    """Return the caller's key name, or raise unauthorized. (Step 4: real key lookup.)"""
-    raise NotImplementedError
+SentKey = Annotated[str | None, Depends(api_key_header)]
+Settings = Annotated[ApiSettings, Depends(get_api_settings)]
 
 
-def require_admin_key(key: Annotated[str | None, Depends(api_key_header)]) -> str:
-    """Like require_api_key, but only the admin key passes. Used by /v1/admin/*."""
-    raise NotImplementedError
+def matches(sent: str, expected: SecretStr) -> bool:
+    """Constant-time comparison: how long it takes doesn't leak how much of the key matched."""
+    return compare_digest(sent.encode(), expected.get_secret_value().encode())
+
+
+def require_api_key(key: SentKey, settings: Settings) -> str:
+    """Return the caller's key name, or raise unauthorized.
+
+    Every key is compared, even after a match, so the time taken doesn't reveal
+    which entry in the list matched either.
+    """
+    if not key:
+        raise ApiError(ErrorCode.UNAUTHORIZED, "Missing X-API-Key header.")
+    names = [name for name, expected in settings.api_keys.items() if matches(key, expected)]
+    if not names:
+        raise ApiError(ErrorCode.UNAUTHORIZED, "Unknown API key.")
+    return names[0]
+
+
+def require_admin_key(key: SentKey, settings: Settings) -> str:
+    """Only the admin key passes; a normal key is refused here, as on any unknown key."""
+    if not key:
+        raise ApiError(ErrorCode.UNAUTHORIZED, "Missing X-API-Key header.")
+    if settings.admin_api_key is None or not matches(key, settings.admin_api_key):
+        raise ApiError(ErrorCode.UNAUTHORIZED, "This endpoint needs the admin key.")
+    return ADMIN_NAME
 
 
 ApiKeyName = Annotated[str, Depends(require_api_key)]
 AdminKeyName = Annotated[str, Depends(require_admin_key)]
+
+
+def get_session() -> Iterator[Session]:
+    """One session per request, closed afterwards. Handlers commit their own writes."""
+    with SessionLocal() as session:
+        yield session
+
+
+DbSession = Annotated[Session, Depends(get_session)]
 
 CaseId = Annotated[
     str,
