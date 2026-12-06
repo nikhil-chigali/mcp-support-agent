@@ -15,6 +15,7 @@ EXPECTED_TABLES = {
     "tickets",
     "ticket_messages",
     "audit_log",
+    "idempotency_keys",
 }
 
 

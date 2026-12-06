@@ -8,7 +8,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Body
 
-from store.api.deps import ApiKeyName, CaseId, IdempotencyKey
 from store.api.errors import ErrorCode, error_responses
 from store.api.schemas import (
     CancelOut,
@@ -18,6 +17,7 @@ from store.api.schemas import (
     ReplacementCreate,
     ReplacementOut,
 )
+from store.api.writes import IdempotentWriteContext
 
 router = APIRouter(tags=["money"])
 
@@ -36,9 +36,7 @@ router = APIRouter(tags=["money"])
     ),
 )
 def create_refund(
-    caller: ApiKeyName,
-    case_id: CaseId,
-    idempotency_key: IdempotencyKey,
+    write: IdempotentWriteContext,
     body: RefundCreate,
 ) -> RefundOut:
     """Refund or store credit for one item. ``method`` and ``rule`` come from the policy.
@@ -58,9 +56,7 @@ def create_refund(
     ),
 )
 def cancel_order(
-    caller: ApiKeyName,
-    case_id: CaseId,
-    idempotency_key: IdempotencyKey,
+    write: IdempotentWriteContext,
     order_id: int,
     body: Annotated[CancelRequest | None, Body()] = None,
 ) -> CancelOut:
@@ -83,9 +79,7 @@ def cancel_order(
     ),
 )
 def create_replacement(
-    caller: ApiKeyName,
-    case_id: CaseId,
-    idempotency_key: IdempotencyKey,
+    write: IdempotentWriteContext,
     body: ReplacementCreate,
 ) -> ReplacementOut:
     """Ship a replacement for one item (R2 only). Opens a return if the unit cost $50+."""
