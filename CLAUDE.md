@@ -17,7 +17,7 @@ The design doc is the source of truth: **Support Desk MCP — Build Spec** (http
 
 ## Status
 
-Phase 1 (store backend), database part. Done: uv workspace with all three packages (only `store` has code), Postgres via docker compose, store models (`store/models.py`), Alembic migration 0001, justfile, schema smoke tests, CI with a required check on `main`, pre-commit and Claude Code hooks, the seed (`store/seed/`), the refund policy (`store/policy.py`), the REST API contract (`store/api/`: schemas, routes and errors) with its generated spec committed as `docs/openapi.json`, API-key auth. Handlers are still stubbed. Next: the read-only routes (customers, orders). The task list is the design doc's *Implementation plan* tab. `mcp_server` and `agent` are empty package skeletons; `evals/` is empty.
+Phase 1 (store backend), database part. Done: uv workspace with all three packages (only `store` has code), Postgres via docker compose, store models (`store/models.py`), Alembic migration 0001, justfile, schema smoke tests, CI with a required check on `main`, pre-commit and Claude Code hooks, the seed (`store/seed/`), the refund policy (`store/policy.py`), the REST API contract (`store/api/`: schemas, routes and errors) with its generated spec committed as `docs/openapi.json`, API-key auth, the read-only customer and order routes. Next: the eligibility route. The task list is the design doc's *Implementation plan* tab. `mcp_server` and `agent` are empty package skeletons; `evals/` is empty.
 
 ## Local database
 
@@ -88,8 +88,8 @@ Where responsibilities live:
 - Headers come from `deps.py`: `ApiKeyName` on every `/v1` route, `CaseId` on every ticket and money write, `IdempotencyKey` on the POSTs that create something. `test_api_contract.py` checks all of this against the spec.
 - The contract details beyond the Store design tables (decided Dec 1) are recorded in the Store design tab, section 4.
 - API keys come from `STORE_API_KEYS` (JSON, caller name → key; the name becomes `audit_log.actor`) and `STORE_ADMIN_API_KEY` (only `/v1/admin/*`), read by `ApiSettings` in `store/api/settings.py`. Keys are `SecretStr`, 16+ characters, one per caller, compared in constant time. Nothing configured means every request gets 401: the store fails closed. The admin key is not a normal key, and vice versa.
-- Handlers get a database session from `DbSession` (`deps.get_session`) and commit their own writes.
-- API tests (`conftest.py`): `client` is a `TestClient` on a fresh app with test keys; send `AUTH` or `ADMIN_AUTH` as headers. Add the `db` fixture for the seeded `store_test`: each test runs in a transaction that is rolled back, and a handler's `commit()` becomes a savepoint, so tests never see each other's writes. `TestClient` uses `httpx2` (Starlette deprecates plain `httpx`).
+- Handlers get a database session from `DbSession` (`deps.get_session`) and commit their own writes. Routes stay thin: read queries and row → schema conversion live in `store/api/views.py` (the models declare no relationships, so related rows are loaded with explicit, batched queries). Lists come newest first; the parts of one order come in the order they happened.
+- API tests (`conftest.py`): `client` is a `TestClient` on a fresh app with test keys; send `AUTH` or `ADMIN_AUTH` as headers. Add the `db` fixture for the seeded `store_test`, and `scenarios` to look orders up by scenario key (`scenarios["r8-partial"].order_id`) instead of hard-coding ids: each test runs in a transaction that is rolled back, and a handler's `commit()` becomes a savepoint, so tests never see each other's writes. `TestClient` uses `httpx2` (Starlette deprecates plain `httpx`).
 
 ## Database migrations (Alembic, SQLAlchemy 2.0)
 
@@ -120,6 +120,8 @@ just openapi           # regenerate docs/openapi.json from the store API (commit
 ```
 
 Single test: `just test packages/store/tests/test_policy.py::test_name`.
+
+Any warning fails the test run (`filterwarnings = ["error"]` in the root `pyproject.toml`), so deprecations surface the day they appear. Fix the cause; if that has to wait (e.g. a third-party warning), add a narrow `"ignore:<message>:<Category>"` entry there with a comment saying why.
 
 Database tests use the `test_engine` fixture (`packages/store/tests/conftest.py`): it migrates `store_test` to head and skips when Postgres is down. CI sets `STORE_REQUIRE_DB=1`, which turns that skip into a failure.
 

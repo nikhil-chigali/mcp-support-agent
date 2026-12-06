@@ -46,6 +46,10 @@ forbidden_modules = ["mcp_server", "store"]
 [tool.pytest.ini_options]
 testpaths = ["packages"]
 addopts = ["--import-mode=importlib"]
+# Any warning fails the run, so a deprecation breaks the build the day it appears
+# instead of piling up. To silence one you can't fix yet, add a narrow
+# "ignore:<message>:<Category>" line here with a comment saying why.
+filterwarnings = ["error"]
 
 [dependency-groups]
 dev = [

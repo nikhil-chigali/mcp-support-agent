@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from store.api.app import create_app
 from store.api.deps import get_session
 from store.api.settings import ApiSettings, get_api_settings
-from store.seed import build_world, reset
+from store.seed import SeededOrder, build_world, reset
 
 TEST_DATABASE_URL = os.environ.get(
     "STORE_TEST_DATABASE_URL",
@@ -80,10 +80,19 @@ def client(app: FastAPI) -> TestClient:
 
 
 @pytest.fixture(scope="module")
-def seeded_engine(test_engine):
-    """store_test loaded with the seed world, once per test module."""
+def scenarios(test_engine) -> dict[str, SeededOrder]:
+    """Load the seed world into store_test, once per module; scenario key -> where it landed.
+
+    Tests look orders up by scenario (``scenarios["r8-partial"].order_id``), so they
+    say what they test and don't hard-code ids.
+    """
     with Session(test_engine) as session, session.begin():
-        reset(session, build_world())
+        seeded = reset(session, build_world())
+    return {s.scenario: s for s in seeded}
+
+
+@pytest.fixture(scope="module")
+def seeded_engine(test_engine, scenarios):
     return test_engine
 
 
