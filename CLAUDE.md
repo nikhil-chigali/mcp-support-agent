@@ -17,7 +17,7 @@ The design doc is the source of truth: **Support Desk MCP — Build Spec** (http
 
 ## Status
 
-Phase 1 (store backend), database part. Done: uv workspace with all three packages (only `store` has code), Postgres via docker compose, store models (`store/models.py`), Alembic migration 0001, justfile, schema smoke tests, CI with a required check on `main`, pre-commit and Claude Code hooks, the seed (`store/seed/`), the refund policy (`store/policy.py`), the REST API contract (`store/api/`: schemas, routes and errors) with its generated spec committed as `docs/openapi.json`, API-key auth, the read-only customer and order routes, the eligibility route and the store clock. Next: the policy text route. The task list is the design doc's *Implementation plan* tab. `mcp_server` and `agent` are empty package skeletons; `evals/` is empty.
+Phase 1 (store backend), database part. Done: uv workspace with all three packages (only `store` has code), Postgres via docker compose, store models (`store/models.py`), Alembic migration 0001, justfile, schema smoke tests, CI with a required check on `main`, pre-commit and Claude Code hooks, the seed (`store/seed/`), the refund policy (`store/policy.py`), the REST API contract (`store/api/`: schemas, routes and errors) with its generated spec committed as `docs/openapi.json`, API-key auth, the read-only customer and order routes, the eligibility route and the store clock, the policy text route. Next: idempotency and the audit log (#11). The task list is the design doc's *Implementation plan* tab. `mcp_server` and `agent` are empty package skeletons; `evals/` is empty.
 
 ## Local database
 
@@ -78,6 +78,8 @@ Where responsibilities live:
 ## Refund policy
 
 `store/policy.py` is pure: no database, clock or HTTP. The API reads `ItemFacts` (with the order row locked), then calls `check_eligibility` (read-only), or `plan_refund`, `plan_replacement` or `plan_cancel` before a write. A refusal raises `PolicyError(code, message, **details)`; `code` is the API error code. `rule` and `method` always come from the policy, never from the caller.
+
+Every number a person reads (windows, thresholds, the R3 fee) comes from the constants at the top of `policy.py`, never typed into a string: in the explanations, and in `store/policy_text.py`, which renders the customer-facing policy served at `GET /v1/policy/refunds`. `test_policy_text.py` changes each constant and checks the text follows.
 
 ## Store API
 
