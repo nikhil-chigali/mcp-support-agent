@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from store.api.app import create_app
 from store.api.deps import get_session
 from store.api.settings import ApiSettings, get_api_settings
-from store.seed import SeededOrder, build_world, reset
+from store.seed import ANCHOR, SeededOrder, build_world, reset
 
 TEST_DATABASE_URL = os.environ.get(
     "STORE_TEST_DATABASE_URL",
@@ -65,10 +65,15 @@ ADMIN_AUTH = {"X-API-Key": ADMIN_KEY}
 
 @pytest.fixture
 def app() -> FastAPI:
-    """A fresh app with test keys. Add `db` to a test to give it the seeded database too."""
+    """A fresh app with test keys and the clock frozen at ANCHOR.
+
+    Add `db` to a test to give it the seeded database too.
+    """
     app = create_app()
     settings = ApiSettings(
-        api_keys={"mcp-server": SecretStr(MCP_KEY)}, admin_api_key=SecretStr(ADMIN_KEY)
+        api_keys={"mcp-server": SecretStr(MCP_KEY)},
+        admin_api_key=SecretStr(ADMIN_KEY),
+        frozen_now=ANCHOR,  # the seed's "now": every scenario sits on its boundary
     )
     app.dependency_overrides[get_api_settings] = lambda: settings
     return app

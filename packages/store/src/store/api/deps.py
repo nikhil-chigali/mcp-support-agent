@@ -5,6 +5,7 @@ and the OpenAPI spec shows each header with the same name and description.
 """
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from hmac import compare_digest
 from typing import Annotated
 
@@ -59,6 +60,18 @@ def require_admin_key(key: SentKey, settings: Settings) -> str:
 
 ApiKeyName = Annotated[str, Depends(require_api_key)]
 AdminKeyName = Annotated[str, Depends(require_admin_key)]
+
+
+def get_now(settings: Settings) -> datetime:
+    """The store's clock: FROZEN_NOW when set (eval runs), else the real time in UTC.
+
+    Handlers never call datetime.now() themselves, so pinning the clock pins every
+    answer that depends on the date.
+    """
+    return settings.frozen_now or datetime.now(UTC)
+
+
+Now = Annotated[datetime, Depends(get_now)]
 
 
 def get_session() -> Iterator[Session]:
