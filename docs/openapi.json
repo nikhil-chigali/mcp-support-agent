@@ -1065,7 +1065,7 @@
           "money"
         ],
         "summary": "Create Refund",
-        "description": "Refund or store credit for one item. ``method`` and ``rule`` come from the policy.\n\nA repeat with the same Idempotency-Key and body returns the first refund with 200.",
+        "description": "Refund or store credit for one item. ``method`` and ``rule`` come from the policy.\n\nA repeat with the same Idempotency-Key and body replays the first response.",
         "operationId": "create_refund_v1_refunds_post",
         "security": [
           {
