@@ -254,10 +254,12 @@ class RefundOut(BaseModel):
     method: RefundMethod
     rule: str
     approved_by: str | None
-    return_: ReturnInfo | None = Field(alias="return", description="Set when R2/R3 need it back.")
+    return_: ReturnInfo | None = Field(
+        serialization_alias="return", description="Set when R2/R3 need it back."
+    )
     item_refunded_total_cents: int = Field(description="Refunded on this item, this one included.")
 
-    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
+    model_config = ConfigDict(serialize_by_alias=True)
 
 
 class CancelRequest(Request):
@@ -285,9 +287,11 @@ class ReplacementOut(BaseModel):
     order_item_id: int
     status: ReplacementStatus
     rule: str
-    return_: ReturnInfo | None = Field(alias="return", description="Set when the unit cost $50+.")
+    return_: ReturnInfo | None = Field(
+        serialization_alias="return", description="Set when the unit cost $50+."
+    )
 
-    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
+    model_config = ConfigDict(serialize_by_alias=True)
 
 
 # --- Ops ------------------------------------------------------------------------

@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import create_engine
 from sqlalchemy.exc import OperationalError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from store.api.app import create_app
 from store.api.deps import get_session
@@ -136,3 +136,26 @@ def db(app: FastAPI, seeded_engine):
         session.close()
         outer.rollback()
         connection.close()
+
+
+@pytest.fixture
+def committing(app: FastAPI, seeded_engine):
+    """Each request gets its own session and really commits, like production.
+
+    Two requests at once need two connections, which the rollback-only `db`
+    fixture can't give. The seed is reloaded afterwards for the next tests.
+    """
+    make_session = sessionmaker(seeded_engine)
+
+    def request_session():
+        with make_session() as session:
+            try:
+                yield session
+            except Exception:
+                session.rollback()
+                raise
+
+    app.dependency_overrides[get_session] = request_session
+    yield make_session
+    with make_session() as session, session.begin():
+        reset(session, build_world())

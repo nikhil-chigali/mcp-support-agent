@@ -11,6 +11,7 @@ order they happened.
 
 from collections import defaultdict
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -243,38 +244,86 @@ def resolve_as_of(as_of: date | None, now: datetime) -> date:
     return as_of
 
 
-def item_facts(session: Session, order_item_id: int) -> ItemFacts:
-    """What the policy needs about one line: the line, its order, and the order's refunds.
+@dataclass(frozen=True)
+class LoadedItem:
+    item: OrderItem
+    order: Order
+    facts: ItemFacts
 
-    Read-only here. The writes will read the same facts with the order row locked
-    (SELECT ... FOR UPDATE), so two refunds on one order can't both pass R7.
+
+def get_order_for_update(session: Session, order_id: int) -> Order:
+    """The order row, locked (SELECT ... FOR UPDATE) until this transaction ends.
+
+    Every write to an order's money takes this lock first, so two refunds on one
+    order run one after the other, and the second sees the first's total (R7).
     """
-    row = session.execute(
-        select(OrderItem, Order)
-        .join(Order, Order.id == OrderItem.order_id)
-        .where(OrderItem.id == order_item_id)
+    order = session.scalars(
+        select(Order)
+        .where(Order.id == order_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     ).one_or_none()
-    if row is None:
+    if order is None:
+        raise ApiError(ErrorCode.NOT_FOUND, f"No order with id {order_id}.", order_id=order_id)
+    return order
+
+
+def order_refunded_cents(session: Session, order_id: int) -> int:
+    total = session.scalar(
+        select(func.coalesce(func.sum(OrderItem.refunded_cents), 0)).where(
+            OrderItem.order_id == order_id
+        )
+    )
+    return total or 0
+
+
+def load_item(session: Session, order_item_id: int, *, lock: bool = False) -> LoadedItem:
+    """One line, its order, and the facts the policy needs about them.
+
+    With lock=True the order row is locked *before* the line and the order's total
+    are read, so they can't change until this transaction commits.
+    """
+    order_id = session.scalar(select(OrderItem.order_id).where(OrderItem.id == order_item_id))
+    if order_id is None:
         raise ApiError(
             ErrorCode.NOT_FOUND,
             f"No order item with id {order_item_id}.",
             order_item_id=order_item_id,
         )
-    item, order = row
-    order_refunded = session.scalar(
-        select(func.coalesce(func.sum(OrderItem.refunded_cents), 0)).where(
-            OrderItem.order_id == order.id
-        )
-    )
-    return ItemFacts(
+    order = get_order_for_update(session, order_id) if lock else get_order(session, order_id)
+    # populate_existing: after waiting for a lock, re-read the row, not a cached copy.
+    item = session.scalars(
+        select(OrderItem)
+        .where(OrderItem.id == order_item_id)
+        .execution_options(populate_existing=True)
+    ).one()
+    facts = ItemFacts(
         order_status=order.status,
         delivered_at=order.delivered_at,
         expected_by=order.expected_by,
         unit_price_cents=item.unit_price_cents,
         qty=item.qty,
         refunded_cents=item.refunded_cents,
-        order_refunded_cents=order_refunded or 0,
+        order_refunded_cents=order_refunded_cents(session, order.id),
     )
+    return LoadedItem(item=item, order=order, facts=facts)
+
+
+def order_items(session: Session, order_id: int) -> list[OrderItem]:
+    """An order's lines, fresh from the database (read after locking the order)."""
+    return list(
+        session.scalars(
+            select(OrderItem)
+            .where(OrderItem.order_id == order_id)
+            .order_by(OrderItem.id)
+            .execution_options(populate_existing=True)
+        )
+    )
+
+
+def item_facts(session: Session, order_item_id: int) -> ItemFacts:
+    """The facts for a read (eligibility): no lock."""
+    return load_item(session, order_item_id).facts
 
 
 def eligibility_out(

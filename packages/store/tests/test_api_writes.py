@@ -13,15 +13,14 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 
-from store.api.deps import get_session
 from store.api.errors import ApiError, ErrorCode
 from store.api.schemas import Request
 from store.api.settings import ApiSettings, get_api_settings
 from store.api.writes import REPLAY_HEADER, IdempotentWriteContext, request_hash
 from store.models import AuditLog, Customer, IdempotencyRecord
-from store.seed import ANCHOR, build_world, reset
+from store.seed import ANCHOR
 
 from .conftest import ADMIN_KEY, MCP_KEY
 
@@ -173,29 +172,6 @@ def test_the_hash_ignores_field_order_but_not_method_path_or_body():
 
 
 # --- Concurrency (real commits, separate connections) ---------------------------
-
-
-@pytest.fixture
-def committing(app: FastAPI, seeded_engine):
-    """Each request gets its own session and really commits, like production.
-
-    Two requests at once need two connections, which the rollback-only `db`
-    fixture can't give. The seed is reloaded afterwards for the next tests.
-    """
-    make_session = sessionmaker(seeded_engine)
-
-    def request_session():
-        with make_session() as session:
-            try:
-                yield session
-            except Exception:
-                session.rollback()
-                raise
-
-    app.dependency_overrides[get_session] = request_session
-    yield make_session
-    with make_session() as session, session.begin():
-        reset(session, build_world())
 
 
 def race(app: FastAPI, first: dict, second: dict):
