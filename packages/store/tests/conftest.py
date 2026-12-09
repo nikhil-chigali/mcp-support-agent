@@ -9,7 +9,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -159,3 +159,34 @@ def committing(app: FastAPI, seeded_engine):
     yield make_session
     with make_session() as session, session.begin():
         reset(session, build_world())
+
+
+# --- Lock tests -----------------------------------------------------------------
+
+
+def waiting_on_locks(session: Session) -> int:
+    """How many connections are blocked on a lock right now.
+
+    pg_stat_activity is a snapshot taken once per transaction, so end the
+    transaction after reading: otherwise every poll sees the first poll's answer.
+    """
+    waiting = session.scalar(
+        text(
+            "SELECT count(*) FROM pg_stat_activity "
+            "WHERE datname = current_database() AND wait_event_type = 'Lock'"
+        )
+    )
+    session.rollback()
+    return waiting or 0
+
+
+def activity(session: Session) -> list:
+    """What every connection to this database is doing: printed when a lock test fails."""
+    return list(
+        session.execute(
+            text(
+                "SELECT pid, state, wait_event_type, wait_event, left(query, 60) "
+                "FROM pg_stat_activity WHERE datname = current_database()"
+            )
+        )
+    )

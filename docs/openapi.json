@@ -1946,7 +1946,7 @@
           "tickets"
         ],
         "summary": "Get Ticket",
-        "description": "One ticket with all its messages, oldest first.",
+        "description": "One ticket with all its messages, oldest first, and its escalation if it has one.",
         "operationId": "get_ticket_v1_tickets__ticket_id__get",
         "security": [
           {
@@ -2094,7 +2094,7 @@
           "tickets"
         ],
         "summary": "Post Message",
-        "description": "Post a reply to the customer, as author ``agent``. Sets the ticket to ``waiting``.",
+        "description": "Post a reply to the customer, as author ``agent``. Sets the ticket to ``waiting``.\n\nAllowed on an ``open`` or ``waiting`` ticket; a ``resolved`` or ``escalated`` one\nis final (409). A repeat with the same Idempotency-Key replays the first response,\nwhatever the ticket's status is now.",
         "operationId": "post_message_v1_tickets__ticket_id__messages_post",
         "security": [
           {
@@ -2270,7 +2270,7 @@
             }
           },
           "409": {
-            "description": "`idempotency_conflict`: Idempotency-Key reused with a different body",
+            "description": "`idempotency_conflict`: Idempotency-Key reused with a different body; `invalid_ticket_state`: The ticket's status doesn't allow that action; see details.status and .action",
             "content": {
               "application/json": {
                 "examples": {
@@ -2280,6 +2280,16 @@
                       "error": {
                         "code": "idempotency_conflict",
                         "message": "Idempotency-Key reused with a different body",
+                        "details": {}
+                      }
+                    }
+                  },
+                  "invalid_ticket_state": {
+                    "summary": "The ticket's status doesn't allow that action; see details.status and .action",
+                    "value": {
+                      "error": {
+                        "code": "invalid_ticket_state",
+                        "message": "The ticket's status doesn't allow that action; see details.status and .action",
                         "details": {}
                       }
                     }
@@ -2300,7 +2310,7 @@
           "tickets"
         ],
         "summary": "Escalate Ticket",
-        "description": "Hand the ticket to a human with a reason and a summary.",
+        "description": "Hand the ticket to a human with a reason and a summary, kept on the ticket.\n\nAllowed on an ``open`` or ``waiting`` ticket. Repeating it with the same reason and\nsummary returns the ticket and writes nothing; a different one is a 409.",
         "operationId": "escalate_ticket_v1_tickets__ticket_id__escalate_post",
         "security": [
           {
@@ -2461,6 +2471,28 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "`invalid_ticket_state`: The ticket's status doesn't allow that action; see details.status and .action",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_ticket_state": {
+                    "summary": "The ticket's status doesn't allow that action; see details.status and .action",
+                    "value": {
+                      "error": {
+                        "code": "invalid_ticket_state",
+                        "message": "The ticket's status doesn't allow that action; see details.status and .action",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           }
         }
       }
@@ -2471,7 +2503,7 @@
           "tickets"
         ],
         "summary": "Resolve Ticket",
-        "description": "Mark the ticket resolved.",
+        "description": "Mark the ticket resolved, with ``resolved_at`` from the store clock.\n\nOnly from ``waiting``: reply to the customer first. Repeating it on a resolved\nticket returns the ticket and writes nothing.",
         "operationId": "resolve_ticket_v1_tickets__ticket_id__resolve_post",
         "security": [
           {
@@ -2612,6 +2644,28 @@
                       "error": {
                         "code": "not_found",
                         "message": "Unknown id",
+                        "details": {}
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`invalid_ticket_state`: The ticket's status doesn't allow that action; see details.status and .action",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_ticket_state": {
+                    "summary": "The ticket's status doesn't allow that action; see details.status and .action",
+                    "value": {
+                      "error": {
+                        "code": "invalid_ticket_state",
+                        "message": "The ticket's status doesn't allow that action; see details.status and .action",
                         "details": {}
                       }
                     }
@@ -3034,6 +3088,7 @@
           "already_refunded",
           "order_not_cancellable",
           "idempotency_conflict",
+          "invalid_ticket_state",
           "not_eligible",
           "amount_exceeds_max",
           "remedy_not_allowed",
@@ -3058,13 +3113,13 @@
         "properties": {
           "reason": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "\\S",
             "title": "Reason",
             "description": "Why a human is needed, in one line."
           },
           "summary": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "\\S",
             "title": "Summary",
             "description": "What happened so far, for the human."
           }
@@ -3076,6 +3131,30 @@
           "summary"
         ],
         "title": "EscalateRequest"
+      },
+      "Escalation": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "escalated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Escalated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "summary",
+          "escalated_at"
+        ],
+        "title": "Escalation"
       },
       "Health": {
         "properties": {
@@ -3129,7 +3208,7 @@
         "properties": {
           "body": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "\\S",
             "title": "Body",
             "description": "The reply to the customer, as sent."
           }
@@ -3976,6 +4055,17 @@
             ],
             "title": "Resolved At"
           },
+          "escalation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Escalation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the ticket went to a human; null unless it was escalated through the API."
+          },
           "messages": {
             "items": {
               "$ref": "#/components/schemas/TicketMessage"
@@ -3993,6 +4083,7 @@
           "status",
           "created_at",
           "resolved_at",
+          "escalation",
           "messages"
         ],
         "title": "TicketDetail"

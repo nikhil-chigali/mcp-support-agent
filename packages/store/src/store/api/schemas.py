@@ -166,6 +166,12 @@ class TicketMessage(BaseModel):
     created_at: datetime
 
 
+class Escalation(BaseModel):
+    reason: str
+    summary: str
+    escalated_at: datetime
+
+
 class TicketDetail(BaseModel):
     id: int
     customer_email: str
@@ -174,16 +180,22 @@ class TicketDetail(BaseModel):
     status: TicketStatus
     created_at: datetime
     resolved_at: datetime | None
+    escalation: Escalation | None = Field(
+        description="Why the ticket went to a human; null unless it was escalated through the API."
+    )
     messages: list[TicketMessage]
 
 
+NOT_BLANK = r"\S"  # at least one non-space character: "   " is as empty as ""
+
+
 class MessageCreate(Request):
-    body: str = Field(min_length=1, description="The reply to the customer, as sent.")
+    body: str = Field(pattern=NOT_BLANK, description="The reply to the customer, as sent.")
 
 
 class EscalateRequest(Request):
-    reason: str = Field(min_length=1, description="Why a human is needed, in one line.")
-    summary: str = Field(min_length=1, description="What happened so far, for the human.")
+    reason: str = Field(pattern=NOT_BLANK, description="Why a human is needed, in one line.")
+    summary: str = Field(pattern=NOT_BLANK, description="What happened so far, for the human.")
 
 
 # --- Customer history -----------------------------------------------------------

@@ -21,6 +21,7 @@ class ErrorCode(StrEnum):
     ALREADY_REFUNDED = "already_refunded"
     ORDER_NOT_CANCELLABLE = "order_not_cancellable"
     IDEMPOTENCY_CONFLICT = "idempotency_conflict"
+    INVALID_TICKET_STATE = "invalid_ticket_state"
     NOT_ELIGIBLE = "not_eligible"
     AMOUNT_EXCEEDS_MAX = "amount_exceeds_max"
     REMEDY_NOT_ALLOWED = "remedy_not_allowed"
@@ -40,6 +41,10 @@ ERRORS: dict[ErrorCode, tuple[int, str]] = {
     ErrorCode.ALREADY_REFUNDED: (409, "The item is fully refunded (R8)"),
     ErrorCode.ORDER_NOT_CANCELLABLE: (409, "The order has already shipped"),
     ErrorCode.IDEMPOTENCY_CONFLICT: (409, "Idempotency-Key reused with a different body"),
+    ErrorCode.INVALID_TICKET_STATE: (
+        409,
+        "The ticket's status doesn't allow that action; see details.status and .action",
+    ),
     ErrorCode.NOT_ELIGIBLE: (422, "No rule allows it (R6); details.rule names why"),
     ErrorCode.AMOUNT_EXCEEDS_MAX: (422, "Amount above the rule's maximum"),
     ErrorCode.REMEDY_NOT_ALLOWED: (422, "That remedy isn't allowed under the rule that applies"),

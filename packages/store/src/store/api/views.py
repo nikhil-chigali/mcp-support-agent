@@ -30,6 +30,8 @@ from store.models import (
     Replacement,
     Return,
     Ticket,
+    TicketMessage,
+    TicketStatus,
 )
 from store.policy import Eligibility, ItemFacts, Reason
 
@@ -219,6 +221,59 @@ def customer_history(session: Session, customer: Customer) -> schemas.CustomerHi
         orders=order_summaries(session, orders),
         refunds=[refund_record(refund, order_id) for refund, order_id in refunds],
         tickets=[schemas.TicketSummary.model_validate(t, from_attributes=True) for t in tickets],
+    )
+
+
+# --- Tickets --------------------------------------------------------------------
+
+
+def get_ticket(session: Session, ticket_id: int, *, lock: bool = False) -> Ticket:
+    """One ticket. With lock=True it is locked (SELECT ... FOR UPDATE) and re-read, so
+    two actions on one ticket run one after the other and the second sees the first's
+    status."""
+    query = select(Ticket).where(Ticket.id == ticket_id)
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    ticket = session.scalars(query).one_or_none()
+    if ticket is None:
+        raise ApiError(ErrorCode.NOT_FOUND, f"No ticket with id {ticket_id}.", ticket_id=ticket_id)
+    return ticket
+
+
+def list_tickets(session: Session, status: TicketStatus) -> list[Ticket]:
+    """The queue: oldest first, so the longest-waiting customer is served first."""
+    query = select(Ticket).where(Ticket.status == status)
+    return list(session.scalars(query.order_by(Ticket.created_at, Ticket.id)))
+
+
+def ticket_message_out(message: TicketMessage) -> schemas.TicketMessage:
+    return schemas.TicketMessage.model_validate(message, from_attributes=True)
+
+
+def ticket_detail(session: Session, ticket: Ticket) -> schemas.TicketDetail:
+    messages = session.scalars(
+        select(TicketMessage)
+        .where(TicketMessage.ticket_id == ticket.id)
+        .order_by(TicketMessage.created_at, TicketMessage.id)
+    )
+    escalation = None
+    if ticket.escalated_at is not None:
+        assert ticket.escalation_reason is not None and ticket.escalation_summary is not None
+        escalation = schemas.Escalation(
+            reason=ticket.escalation_reason,
+            summary=ticket.escalation_summary,
+            escalated_at=ticket.escalated_at,
+        )
+    return schemas.TicketDetail(
+        id=ticket.id,
+        customer_email=ticket.customer_email,
+        subject=ticket.subject,
+        body=ticket.body,
+        status=ticket.status,
+        created_at=ticket.created_at,
+        resolved_at=ticket.resolved_at,
+        escalation=escalation,
+        messages=[ticket_message_out(m) for m in messages],
     )
 
 
