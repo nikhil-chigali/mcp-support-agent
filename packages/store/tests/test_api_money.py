@@ -10,7 +10,7 @@ import time
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from store.models import (
@@ -24,7 +24,7 @@ from store.models import (
     Return,
 )
 
-from .conftest import AUTH
+from .conftest import AUTH, activity, waiting_on_locks
 
 
 def headers(key: str) -> dict[str, str]:
@@ -289,31 +289,6 @@ def test_replacements_are_r2_only(client, db, scenarios, scenario, reason, statu
 
 
 # --- R7 under concurrency: the order row lock -----------------------------------
-
-
-def waiting_on_locks(session: Session) -> int:
-    """How many connections are blocked on a lock right now.
-
-    pg_stat_activity is a snapshot taken once per transaction, so end the
-    transaction after reading: otherwise every poll sees the first poll's answer.
-    """
-    waiting = session.scalar(
-        text(
-            "SELECT count(*) FROM pg_stat_activity "
-            "WHERE datname = current_database() AND wait_event_type = 'Lock'"
-        )
-    )
-    session.rollback()
-    return waiting or 0
-
-
-def activity(session: Session) -> list:
-    return session.execute(
-        text(
-            "SELECT pid, state, wait_event_type, wait_event, left(query, 60) "
-            "FROM pg_stat_activity WHERE datname = current_database()"
-        )
-    ).all()
 
 
 def test_concurrent_refunds_on_one_order_are_serialized(app: FastAPI, committing, scenarios):

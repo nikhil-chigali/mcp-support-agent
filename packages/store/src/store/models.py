@@ -249,6 +249,14 @@ class Ticket(Base):
     """A support ticket. No customer or order link on purpose: finding those is the agent's job."""
 
     __tablename__ = "tickets"
+    __table_args__ = (
+        # An escalation is reason + summary + time, or nothing. Not tied to status, so
+        # reset can insert an escalated ticket without inventing a reason (#13).
+        CheckConstraint(
+            "num_nonnulls(escalation_reason, escalation_summary, escalated_at) IN (0, 3)",
+            name="escalation_complete",
+        ),
+    )
 
     id: Mapped[int] = pk()
     customer_email: Mapped[str] = mapped_column(Text)
@@ -262,6 +270,10 @@ class Ticket(Base):
     # No default; the seed and the eval harness always set it.
     created_at: Mapped[datetime]
     resolved_at: Mapped[datetime | None]
+    # Kept on the ticket, not as a message: the thread is the customer conversation.
+    escalation_reason: Mapped[str | None] = mapped_column(Text)
+    escalation_summary: Mapped[str | None] = mapped_column(Text)
+    escalated_at: Mapped[datetime | None]
 
 
 class TicketMessage(Base):
