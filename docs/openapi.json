@@ -2686,7 +2686,7 @@
           "ops"
         ],
         "summary": "Reset",
-        "description": "Wipe the store, reload the seed world, and insert this run's tickets.\n\nUsed by the eval harness before each run. Admin key only; a normal key gets\n401 unauthorized.",
+        "description": "Wipe the store, reload the seed world, and insert this run's tickets.\n\nUsed by the eval harness before each run. Admin key only; a normal key gets\n401 unauthorized. One transaction: if anything fails, the previous data stays.\nNever touches the schema (TRUNCATE ... RESTART IDENTITY CASCADE, then inserts),\nso scenario order ids are the same after every reset.",
         "operationId": "reset_v1_admin_reset_post",
         "requestBody": {
           "content": {
@@ -2811,6 +2811,7 @@
           "ops"
         ],
         "summary": "Health",
+        "description": "Liveness: the process is up and serving. No key, and no database call, so it\nanswers even while Postgres is down (it says nothing about readiness).",
         "operationId": "health_health_get",
         "responses": {
           "200": {
@@ -3877,6 +3878,7 @@
         "properties": {
           "customer_email": {
             "type": "string",
+            "pattern": "\\S",
             "title": "Customer Email"
           },
           "subject": {
@@ -3885,12 +3887,14 @@
           },
           "body": {
             "type": "string",
+            "pattern": "\\S",
             "title": "Body"
           },
           "created_at": {
             "type": "string",
             "format": "date-time",
-            "title": "Created At"
+            "title": "Created At",
+            "description": "When the customer filed it; not after the store clock's now."
           },
           "status": {
             "$ref": "#/components/schemas/TicketStatus",
@@ -3902,6 +3906,7 @@
             },
             "type": "array",
             "title": "Messages",
+            "description": "The thread so far; none may be older than the ticket.",
             "default": []
           }
         },
@@ -3923,6 +3928,7 @@
           },
           "body": {
             "type": "string",
+            "pattern": "\\S",
             "title": "Body"
           },
           "created_at": {
