@@ -1,6 +1,6 @@
 """Ops: the liveness check, and the reset the eval harness calls before each run."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -26,13 +26,18 @@ def health() -> Health:
 
 
 @router.post("/reset")
-def reset(caller: AdminKeyName, session: DbSession, now: Now, body: ResetRequest) -> ResetOut:
+def reset(
+    caller: AdminKeyName, session: DbSession, now: Now, body: ResetRequest, request: Request
+) -> ResetOut:
     """Wipe the store, reload the seed world, and insert this run's tickets.
 
     Used by the eval harness before each run. Admin key only; a normal key gets
     401 unauthorized. One transaction: if anything fails, the previous data stays.
     Never touches the schema (TRUNCATE ... RESTART IDENTITY CASCADE, then inserts),
     so scenario order ids are the same after every reset.
+
+    Also sets this run's faults: the body's `faults`, or none when it is left out,
+    so a fault run never carries over into the next one.
     """
     # Checked before anything is wiped: a ticket filed after the store's now would
     # make the agent's as_of (the ticket's created_at) a 400 later on.
@@ -54,8 +59,11 @@ def reset(caller: AdminKeyName, session: DbSession, now: Now, body: ResetRequest
         orders=count(session, Order),
         tickets=count(session, Ticket),
         now=now,
+        faults=body.faults,
     )
     session.commit()
+    # Only after the commit: a failed reset leaves the previous data and its faults.
+    request.app.state.faults.configure(body.faults)
     return out
 
 

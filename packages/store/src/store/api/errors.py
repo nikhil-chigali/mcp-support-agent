@@ -10,6 +10,8 @@ from collections import defaultdict
 from enum import StrEnum
 from typing import Any
 
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 
@@ -68,6 +70,12 @@ class ErrorBody(BaseModel):
 
 class ErrorEnvelope(BaseModel):
     error: ErrorBody
+
+
+def envelope(code: ErrorCode, message: str, details: dict[str, Any] | None = None) -> JSONResponse:
+    """The error response itself: the code's HTTP status and the envelope body."""
+    body = {"error": {"code": code, "message": message, "details": details or {}}}
+    return JSONResponse(status_code=status_for(code), content=jsonable_encoder(body))
 
 
 class ApiError(Exception):
