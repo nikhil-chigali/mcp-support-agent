@@ -2686,7 +2686,7 @@
           "ops"
         ],
         "summary": "Reset",
-        "description": "Wipe the store, reload the seed world, and insert this run's tickets.\n\nUsed by the eval harness before each run. Admin key only; a normal key gets\n401 unauthorized. One transaction: if anything fails, the previous data stays.\nNever touches the schema (TRUNCATE ... RESTART IDENTITY CASCADE, then inserts),\nso scenario order ids are the same after every reset.",
+        "description": "Wipe the store, reload the seed world, and insert this run's tickets.\n\nUsed by the eval harness before each run. Admin key only; a normal key gets\n401 unauthorized. One transaction: if anything fails, the previous data stays.\nNever touches the schema (TRUNCATE ... RESTART IDENTITY CASCADE, then inserts),\nso scenario order ids are the same after every reset.\n\nAlso sets this run's faults: the body's `faults`, or none when it is left out,\nso a fault run never carries over into the next one.",
         "operationId": "reset_v1_admin_reset_post",
         "requestBody": {
           "content": {
@@ -3156,6 +3156,67 @@
           "escalated_at"
         ],
         "title": "Escalation"
+      },
+      "FaultSettings": {
+        "properties": {
+          "rate_limited": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Rate Limited",
+            "description": "Share answered 429 rate_limited, with Retry-After.",
+            "default": 0
+          },
+          "internal_error": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Internal Error",
+            "description": "Share answered 500 internal before the handler runs.",
+            "default": 0
+          },
+          "lost_response": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Lost Response",
+            "description": "Share of POSTs whose success is lost: the write commits, then the caller gets 500 internal. A retry with the same Idempotency-Key replays it.",
+            "default": 0
+          },
+          "retry_after_seconds": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Retry After Seconds",
+            "default": 1
+          },
+          "latency_ms": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Latency Ms",
+            "description": "Added to every response.",
+            "default": 0
+          },
+          "rename": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Rename",
+            "description": "Response keys to rename wherever they appear, e.g. {\"delivered_at\": \"delivery_date\"}: an unannounced API change, on every response.",
+            "default": {}
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FaultSettings",
+        "description": "Faults for this run, on every /v1 route except /v1/admin/* (and never /health).\n\nEach request takes one draw from a generator seeded with `seed`, in arrival\norder, so the same request sequence meets the same faults. The shares are\nslices of that one draw, so together they can't exceed 1."
       },
       "Health": {
         "properties": {
@@ -3848,6 +3909,17 @@
             "format": "date-time",
             "title": "Now",
             "description": "The store clock after the reset (FROZEN_NOW when set)."
+          },
+          "faults": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaultSettings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The faults now on, or null."
           }
         },
         "type": "object",
@@ -3855,7 +3927,8 @@
           "customers",
           "orders",
           "tickets",
-          "now"
+          "now",
+          "faults"
         ],
         "title": "ResetOut"
       },
@@ -3868,6 +3941,17 @@
             "type": "array",
             "title": "Tickets",
             "default": []
+          },
+          "faults": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaultSettings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Faults until the next reset; left out, faults are off."
           }
         },
         "additionalProperties": false,

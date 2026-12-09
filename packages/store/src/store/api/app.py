@@ -7,21 +7,16 @@
 from typing import Any
 
 from fastapi import APIRouter, FastAPI, Request
-from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from store.api.errors import COMMON_ERRORS, ApiError, ErrorCode, error_responses, status_for
+from store.api.errors import COMMON_ERRORS, ApiError, ErrorCode, envelope, error_responses
+from store.api.faults import FaultInjector, FaultMiddleware
 from store.api.routes import admin, customers, money, orders, policy, tickets
 from store.policy import PolicyError
 
 API_VERSION = "0.1.0"
-
-
-def envelope(code: ErrorCode, message: str, details: dict[str, Any] | None = None) -> JSONResponse:
-    body = {"error": {"code": code, "message": message, "details": details or {}}}
-    return JSONResponse(status_code=status_for(code), content=jsonable_encoder(body))
 
 
 def add_error_handlers(app: FastAPI) -> None:
@@ -91,6 +86,10 @@ def create_app() -> FastAPI:
     app.include_router(admin.health_router)
 
     add_error_handlers(app)
+
+    # Off until a reset turns faults on (routes/admin.py); see faults.py.
+    app.state.faults = FaultInjector()
+    app.add_middleware(FaultMiddleware, injector=app.state.faults)
 
     generate = app.openapi
 

@@ -10,6 +10,7 @@ file, so a change here is an API change. Conventions:
 """
 
 from datetime import date, datetime
+from typing import Annotated
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
@@ -341,8 +342,56 @@ class ResetTicket(Request):
         return self
 
 
+# A share of requests: 0 = never, 1 = every one.
+Share = Annotated[float, Field(ge=0, le=1)]
+
+
+class FaultSettings(Request):
+    """Faults for this run, on every /v1 route except /v1/admin/* (and never /health).
+
+    Each request takes one draw from a generator seeded with `seed`, in arrival
+    order, so the same request sequence meets the same faults. The shares are
+    slices of that one draw, so together they can't exceed 1.
+    """
+
+    rate_limited: Share = Field(
+        default=0, description="Share answered 429 rate_limited, with Retry-After."
+    )
+    internal_error: Share = Field(
+        default=0, description="Share answered 500 internal before the handler runs."
+    )
+    lost_response: Share = Field(
+        default=0,
+        description="Share of POSTs whose success is lost: the write commits, then the "
+        "caller gets 500 internal. A retry with the same Idempotency-Key replays it.",
+    )
+    retry_after_seconds: int = Field(default=1, ge=1, le=60)
+    latency_ms: int = Field(default=0, ge=0, le=10_000, description="Added to every response.")
+    rename: dict[str, str] = Field(
+        default={},
+        description='Response keys to rename wherever they appear, e.g. {"delivered_at": '
+        '"delivery_date"}: an unannounced API change, on every response.',
+    )
+    seed: int = 0
+
+    @model_validator(mode="after")
+    def shares_fit_one_draw(self) -> FaultSettings:
+        if self.rate_limited + self.internal_error + self.lost_response > 1:
+            raise ValueError("rate_limited + internal_error + lost_response can't exceed 1")
+        return self
+
+    @model_validator(mode="after")
+    def renames_name_keys(self) -> FaultSettings:
+        if any(not k.strip() or not v.strip() for k, v in self.rename.items()):
+            raise ValueError("rename keys and values can't be blank")
+        return self
+
+
 class ResetRequest(Request):
     tickets: list[ResetTicket] = []
+    faults: FaultSettings | None = Field(
+        default=None, description="Faults until the next reset; left out, faults are off."
+    )
 
 
 class ResetOut(BaseModel):
@@ -350,3 +399,4 @@ class ResetOut(BaseModel):
     orders: int
     tickets: int
     now: datetime = Field(description="The store clock after the reset (FROZEN_NOW when set).")
+    faults: FaultSettings | None = Field(description="The faults now on, or null.")

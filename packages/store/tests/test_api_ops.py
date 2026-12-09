@@ -77,6 +77,7 @@ def test_reset_reloads_the_world_and_inserts_the_tickets(client: TestClient, db)
         "orders": TOTAL_ORDERS,
         "tickets": 2,
         "now": "2026-06-01T12:00:00Z",
+        "faults": None,
     }
     queue = client.get("/v1/tickets", headers=AUTH).json()["tickets"]
     assert [t["subject"] for t in queue] == ["Grinder", "Kettle"]
