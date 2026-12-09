@@ -11,7 +11,7 @@ file, so a change here is an API change. Conventions:
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from store.models import (
     MessageAuthor,
@@ -315,19 +315,30 @@ class Health(BaseModel):
 
 class ResetTicketMessage(Request):
     author: MessageAuthor
-    body: str
-    created_at: datetime
+    body: str = Field(pattern=NOT_BLANK)
+    created_at: AwareDatetime
 
 
 class ResetTicket(Request):
     """A ticket to insert after reseeding. No expected outcome: grading stays in the harness."""
 
-    customer_email: str
+    customer_email: str = Field(pattern=NOT_BLANK)
     subject: str
-    body: str
-    created_at: datetime
+    body: str = Field(pattern=NOT_BLANK)
+    created_at: AwareDatetime = Field(
+        description="When the customer filed it; not after the store clock's now."
+    )
     status: TicketStatus = TicketStatus.OPEN
-    messages: list[ResetTicketMessage] = []
+    messages: list[ResetTicketMessage] = Field(
+        default=[], description="The thread so far; none may be older than the ticket."
+    )
+
+    @model_validator(mode="after")
+    def messages_follow_the_ticket(self) -> ResetTicket:
+        for message in self.messages:
+            if message.created_at < self.created_at:
+                raise ValueError("a message can't be older than its ticket")
+        return self
 
 
 class ResetRequest(Request):
