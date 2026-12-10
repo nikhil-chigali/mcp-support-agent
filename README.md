@@ -68,7 +68,7 @@ Each layer talks only to the one below it. `mcp_server` never imports `store`, a
 | Phase | What | State |
 |---|---|---|
 | 0 · Setup | uv workspace, Postgres in Docker, CI, hooks | ✅ done |
-| 1 · Backend | schema and migrations, deterministic seed, refund policy, API contract and auth | 🚧 handlers in progress |
+| 1 · Backend | schema and migrations, deterministic seed, refund policy, the store API (reads, money writes, tickets, reset, fault injection), `just serve-store` | ✅ done |
 | 2 · Read-only MCP server | `find_customer`, `list_orders`, `get_order`, `check_refund_eligibility` | ⬜ |
 | 3 · Write tools | refund, cancel, replace, reply, escalate; idempotency | ⬜ |
 | 4 · State and elicitation | cases, `input_required`, resources, prompts | ⬜ |
@@ -130,13 +130,25 @@ Role passwords equal the role names: fine for a database that listens on `127.0.
 
 ### Configuration
 
-Only docker compose reads `.env` (for `POSTGRES_USER` and `POSTGRES_PASSWORD`). The store reads `STORE_*` variables from the environment, and the defaults work for local development:
+`.env` feeds two things: docker compose reads `POSTGRES_USER` and `POSTGRES_PASSWORD`, and `just serve-store` loads the `STORE_*` variables (a variable set in your shell wins over the file). Nothing else reads it: tests, `just seed` and `just migrate` use the defaults below.
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `STORE_DATABASE_URL` | the local `store` database as `store_app` | where the store and Alembic connect |
 | `STORE_API_KEYS` | none, so every request gets 401 | JSON map of caller name → key (16+ chars); the name is recorded in the audit log |
 | `STORE_ADMIN_API_KEY` | none | the key for `/v1/admin/*` only |
+| `STORE_FROZEN_NOW` | unset: the real clock | pins the store's clock (ISO 8601 with a timezone), as eval runs do |
+
+**Every request gets 401?** The store fails closed: with no keys it refuses everything. Copy the `STORE_API_KEYS` and `STORE_ADMIN_API_KEY` lines from `.env.example` into your `.env` (or set your own, 16+ characters each), restart `just serve-store`, and send the key as the `X-API-Key` header (the **Authorize** button in `/docs`).
+
+### Running the store
+
+```bash
+just up && just seed   # Postgres up, seed world loaded
+just serve-store       # http://127.0.0.1:8000/docs
+```
+
+The seed's dates sit around 2026-06-01. To see the scenarios on their policy boundaries, pin the clock there: `STORE_FROZEN_NOW=2026-06-01T12:00:00Z just serve-store`.
 
 ## Commands
 
@@ -151,6 +163,12 @@ Only docker compose reads `.env` (for `POSTGRES_USER` and `POSTGRES_PASSWORD`). 
 | `just migrate` | apply all migrations to the dev database |
 | `just seed` | wipe the dev database and load the seed world |
 | `just migration-check` | on `store_test`: down to base, up to head, `alembic check`, and back again |
+
+### Run
+
+| Command | What it does |
+|---|---|
+| `just serve-store` | serve the store API on http://127.0.0.1:8000 with interactive docs at `/docs`; reloads on code changes; reads `STORE_*` from `.env` |
 
 ### Code
 

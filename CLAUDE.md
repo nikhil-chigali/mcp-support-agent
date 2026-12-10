@@ -17,11 +17,11 @@ The design doc is the source of truth: **Support Desk MCP — Build Spec** (http
 
 ## Status
 
-Phase 1 (store backend), database part. Done: uv workspace with all three packages (only `store` has code), Postgres via docker compose, store models (`store/models.py`), Alembic migration 0001, justfile, schema smoke tests, CI with a required check on `main`, pre-commit and Claude Code hooks, the seed (`store/seed/`), the refund policy (`store/policy.py`), the REST API contract (`store/api/`: schemas, routes and errors) with its generated spec committed as `docs/openapi.json`, API-key auth, the read-only customer and order routes, the eligibility route and the store clock, the policy text route, the write layer (idempotency keys + audit log, migration 0002), the money writes (refunds, cancel, replacements), the ticket routes (queue, reply, escalate, resolve; migration 0003), the ops routes (`/health`, `POST /v1/admin/reset`), fault injection (`store/api/faults.py`). Next: `just serve-store` (#16). The task list is the design doc's *Implementation plan* tab. `mcp_server` and `agent` are empty package skeletons; `evals/` is empty.
+Phase 1 (store backend) is done; Phase 2 (read-only MCP server) is next. Done: uv workspace with all three packages (only `store` has code), Postgres via docker compose, store models (`store/models.py`), Alembic migration 0001, justfile, schema smoke tests, CI with a required check on `main`, pre-commit and Claude Code hooks, the seed (`store/seed/`), the refund policy (`store/policy.py`), the REST API contract (`store/api/`: schemas, routes and errors) with its generated spec committed as `docs/openapi.json`, API-key auth, the read-only customer and order routes, the eligibility route and the store clock, the policy text route, the write layer (idempotency keys + audit log, migration 0002), the money writes (refunds, cancel, replacements), the ticket routes (queue, reply, escalate, resolve; migration 0003), the ops routes (`/health`, `POST /v1/admin/reset`), fault injection (`store/api/faults.py`), `just serve-store`. Next: confirm the MCP SDK supports spec 2026-07-28 (the open Phase 0 task, needed before Phase 2), then `store_client.py`. The task list is the design doc's *Implementation plan* tab. `mcp_server` and `agent` are empty package skeletons; `evals/` is empty.
 
 ## Local database
 
-`just up` starts Postgres 18 on `localhost:5432`. The superuser comes from a gitignored `.env` (keys in `.env.example`) and is only used by the init script and `just psql`. `docker/postgres/init/01-databases.sql` runs once, on a fresh volume (`just reset-db` to re-run it), and creates:
+`just up` starts Postgres 18 on `localhost:5432`. The superuser comes from a gitignored `.env` (keys in `.env.example`) and is only used by the init script and `just psql`. `.env` also holds the store's `STORE_*` settings, but only `just serve-store` loads them (`uv run --env-file`, not justfile-wide `dotenv-load`, so tests, `seed` and `migrate` never see them; a shell variable wins over the file). Claude never reads `.env` (the guard blocks even a command that mentions it); to run the store, start uvicorn with throwaway keys in the environment instead. `docker/postgres/init/01-databases.sql` runs once, on a fresh volume (`just reset-db` to re-run it), and creates:
 
 | Database | Role (password = role name, dev only) | Use |
 |---|---|---|
@@ -125,6 +125,7 @@ just fmt               # ruff format + ruff check --fix
 just test [args]       # uv run pytest packages [args]
 just test-cov          # all tests; fails unless store/policy.py has 100% line + branch coverage
 just openapi           # regenerate docs/openapi.json from the store API (commit it with the change)
+just serve-store       # the store API on 127.0.0.1:8000 (/docs), reloading; STORE_* from .env
 ```
 
 Single test: `just test packages/store/tests/test_policy.py::test_name`.
@@ -133,7 +134,7 @@ Any warning fails the test run (`filterwarnings = ["error"]` in the root `pyproj
 
 Database tests use the `test_engine` fixture (`packages/store/tests/conftest.py`): it migrates `store_test` to head and skips when Postgres is down. CI sets `STORE_REQUIRE_DB=1`, which turns that skip into a failure.
 
-Planned recipes from the design doc, added when their code exists: `serve-store`, `inspect` (MCP Inspector), `agent`, `eval`. `migrate` and `migration-check` gain `mcp_server` lines once the case store has its own Alembic setup.
+Planned recipes from the design doc, added when their code exists: `inspect` (MCP Inspector), `agent`, `eval`. `migrate` and `migration-check` gain `mcp_server` lines once the case store has its own Alembic setup.
 
 ## CI and branch rules
 
