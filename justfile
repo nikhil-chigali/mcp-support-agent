@@ -45,6 +45,11 @@ migration-check:
 
 # --- Code -------------------------------------------------------------------
 
+# Loads STORE_* from .env for this recipe only; a variable set in the shell wins over the file.
+# Serve the store API on http://127.0.0.1:8000 (try it at /docs); reloads on code changes
+serve-store:
+    uv run --env-file .env uvicorn store.api.app:app --host 127.0.0.1 --port 8000 --reload --reload-dir packages/store/src
+
 # Regenerate docs/openapi.json from the store's FastAPI app (commit it with the change)
 openapi:
     uv run python -m store.api.openapi docs/openapi.json
