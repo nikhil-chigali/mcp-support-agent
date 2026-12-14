@@ -85,6 +85,7 @@ Each layer talks only to the one below it. `mcp_server` never imports `store`, a
 | [uv](https://docs.astral.sh/uv/) | Python 3.14, the workspace and every dependency | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | [Docker](https://docs.docker.com/get-docker/) | Postgres 18 via docker compose | Docker Desktop or Docker Engine |
 | [just](https://just.systems/) | the project's command runner | `brew install just` · `cargo install just` |
+| [Node.js](https://nodejs.org/) *(for `just inspect`)* | runs MCP Inspector through `npx`; 2.19.0 wants Node `^22.23.4`, `^24.22.1` or `>=26.12.1` | `brew install node` |
 | [gh](https://cli.github.com/) *(optional)* | PRs and CI logs from the terminal | `brew install gh` |
 
 You don't need to install Python yourself: uv reads `.python-version` and fetches 3.14.
@@ -130,7 +131,7 @@ Role passwords equal the role names: fine for a database that listens on `127.0.
 
 ### Configuration
 
-`.env` feeds two things: docker compose reads `POSTGRES_USER` and `POSTGRES_PASSWORD`, and `just serve-store` loads the `STORE_*` variables (a variable set in your shell wins over the file). Nothing else reads it: tests, `just seed` and `just migrate` use the defaults below.
+`.env` feeds three things: docker compose reads `POSTGRES_USER` and `POSTGRES_PASSWORD`, `just serve-store` loads the `STORE_*` variables, and the MCP server that `just inspect` launches loads the `MCP_*` ones (a variable set in your shell wins over the file). Nothing else reads it: tests, `just seed` and `just migrate` use the defaults below.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -138,6 +139,9 @@ Role passwords equal the role names: fine for a database that listens on `127.0.
 | `STORE_API_KEYS` | none, so every request gets 401 | JSON map of caller name → key (16+ chars); the name is recorded in the audit log |
 | `STORE_ADMIN_API_KEY` | none | the key for `/v1/admin/*` only |
 | `STORE_FROZEN_NOW` | unset: the real clock | pins the store's clock (ISO 8601 with a timezone), as eval runs do |
+| `MCP_STORE_API_KEY` | none: the MCP server won't start | the MCP server's key for the store; must be the `mcp-server` key in `STORE_API_KEYS` |
+| `MCP_STORE_URL` | `http://127.0.0.1:8000` | where the MCP server finds the store |
+| `MCP_STORE_TIMEOUT_SECONDS` | `10` | the MCP server's timeout per store request |
 
 **Every request gets 401?** The store fails closed: with no keys it refuses everything. Copy the `STORE_API_KEYS` and `STORE_ADMIN_API_KEY` lines from `.env.example` into your `.env` (or set your own, 16+ characters each), restart `just serve-store`, and send the key as the `X-API-Key` header (the **Authorize** button in `/docs`).
 
@@ -149,6 +153,17 @@ just serve-store       # http://127.0.0.1:8000/docs
 ```
 
 The seed's dates sit around 2026-06-01. To see the scenarios on their policy boundaries, pin the clock there: `STORE_FROZEN_NOW=2026-06-01T12:00:00Z just serve-store`.
+
+### Inspecting the MCP server
+
+[MCP Inspector](https://github.com/modelcontextprotocol/inspector) shows the server's tools as a host sees them (schemas, annotations, descriptions, errors) and lets you call each one. With the store running in one terminal, in another:
+
+```bash
+just inspect           # opens Inspector in the browser, set up to launch the server
+just inspect legacy    # the same server as a 2025-11-25 host sees it
+```
+
+Inspector launches the server over stdio itself, as `uv run --env-file .env python -m mcp_server`, so the server reads `MCP_STORE_API_KEY` from `.env` (copy the line from `.env.example`). The default era, `auto`, negotiates protocol 2026-07-28; Inspector on its own defaults to `legacy`.
 
 ## Commands
 
@@ -169,6 +184,7 @@ The seed's dates sit around 2026-06-01. To see the scenarios on their policy bou
 | Command | What it does |
 |---|---|
 | `just serve-store` | serve the store API on http://127.0.0.1:8000 with interactive docs at `/docs`; reloads on code changes; reads `STORE_*` from `.env` |
+| `just inspect [era]` | MCP Inspector (pinned 2.19.0) on the stdio MCP server; the server reads `MCP_*` from `.env`; `era` is `auto` (default, 2026-07-28), `modern` or `legacy` (2025-11-25) |
 
 ### Code
 
