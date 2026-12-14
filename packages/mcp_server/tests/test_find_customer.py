@@ -1,10 +1,5 @@
-"""find_customer through a real MCP client, in memory, over a store faked at the transport.
+"""find_customer through a real MCP client, in memory, over a store faked at the transport."""
 
-`Client(server)` runs the whole protocol (2026-07-28) in process: tool listing, argument
-validation, structured results and isError, exactly as a host would see them.
-"""
-
-from collections.abc import AsyncGenerator
 from typing import Any
 
 import httpx2
@@ -12,11 +7,9 @@ import pytest
 from mcp.client import Client
 from mcp.types import CallToolResult
 
-from mcp_server.server import build_server
-from mcp_server.settings import Settings
 from mcp_server.tools.customers import mask_email
 
-from .conftest import CUSTOMER, FakeStore, envelope, json_reply
+from .conftest import CUSTOMER, FakeStore, envelope, json_reply, text
 
 pytestmark = pytest.mark.anyio
 
@@ -27,16 +20,6 @@ JANES = [
 ]
 
 
-@pytest.fixture
-async def client(store: FakeStore, settings: Settings) -> AsyncGenerator[Client]:
-    async with Client(build_server(lambda: store.client(settings))) as client:
-        yield client
-
-
-def text(result: CallToolResult) -> str:
-    return " ".join(getattr(block, "text", "") for block in result.content)
-
-
 async def find(client: Client, **arguments: Any) -> CallToolResult:
     return await client.call_tool("find_customer", arguments)
 
@@ -45,9 +28,8 @@ async def find(client: Client, **arguments: Any) -> CallToolResult:
 
 
 async def test_the_tool_is_listed_read_only_with_its_schemas(client: Client) -> None:
-    [tool] = (await client.list_tools()).tools
+    [tool] = [t for t in (await client.list_tools()).tools if t.name == "find_customer"]
 
-    assert tool.name == "find_customer"
     assert tool.annotations is not None
     assert tool.annotations.read_only_hint is True
     assert tool.annotations.open_world_hint is False

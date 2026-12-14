@@ -27,7 +27,12 @@ async def test_the_server_starts_on_stdio_and_lists_its_tools() -> None:
     async with Client(params) as client:
         tools = (await client.list_tools()).tools
 
-    assert [t.name for t in tools] == ["find_customer"]
+    assert [t.name for t in tools] == [
+        "find_customer",
+        "list_orders",
+        "get_order",
+        "check_refund_eligibility",
+    ]
 
 
 def test_without_a_key_it_stops_at_once_and_says_why() -> None:
