@@ -8,12 +8,15 @@ talks to a real store or imports `store`.
 import json
 import re
 from collections import deque
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
 from typing import Any
 
 import httpx2
 import pytest
+from mcp.client import Client
+from mcp.types import CallToolResult
 
+from mcp_server.server import build_server
 from mcp_server.settings import Settings
 from mcp_server.store_client import StoreClient
 
@@ -155,3 +158,19 @@ def store() -> FakeStore:
 @pytest.fixture
 def make_client(store: FakeStore, settings: Settings) -> Callable[[], StoreClient]:
     return lambda: store.client(settings)
+
+
+@pytest.fixture
+async def client(store: FakeStore, settings: Settings) -> AsyncGenerator[Client]:
+    """A real MCP client on the server, in memory (2026-07-28), over the fake store.
+
+    `Client(server)` runs the whole protocol in process: tool listing, argument validation,
+    structured results and isError, exactly as a host would see them.
+    """
+    async with Client(build_server(lambda: store.client(settings))) as client:
+        yield client
+
+
+def text(result: CallToolResult) -> str:
+    """A tool result's text rendering: what a host that ignores structure shows the model."""
+    return " ".join(getattr(block, "text", "") for block in result.content)
