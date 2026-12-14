@@ -17,7 +17,7 @@ The design doc is the source of truth: **Support Desk MCP — Build Spec** (http
 
 ## Status
 
-Phase 1 (store backend) is done; Phase 2 (read-only MCP server) is next. Done: uv workspace with all three packages (only `store` has code), Postgres via docker compose, store models (`store/models.py`), Alembic migration 0001, justfile, schema smoke tests, CI with a required check on `main`, pre-commit and Claude Code hooks, the seed (`store/seed/`), the refund policy (`store/policy.py`), the REST API contract (`store/api/`: schemas, routes and errors) with its generated spec committed as `docs/openapi.json`, API-key auth, the read-only customer and order routes, the eligibility route and the store clock, the policy text route, the write layer (idempotency keys + audit log, migration 0002), the money writes (refunds, cancel, replacements), the ticket routes (queue, reply, escalate, resolve; migration 0003), the ops routes (`/health`, `POST /v1/admin/reset`), fault injection (`store/api/faults.py`), `just serve-store`. Next: confirm the MCP SDK supports spec 2026-07-28 (the open Phase 0 task, needed before Phase 2), then `store_client.py`. The task list is the design doc's *Implementation plan* tab. `mcp_server` and `agent` are empty package skeletons; `evals/` is empty.
+Phase 1 (store backend) is done; Phase 2 (read-only MCP server) is next. Done: uv workspace with all three packages (only `store` has code), Postgres via docker compose, store models (`store/models.py`), Alembic migration 0001, justfile, schema smoke tests, CI with a required check on `main`, pre-commit and Claude Code hooks, the seed (`store/seed/`), the refund policy (`store/policy.py`), the REST API contract (`store/api/`: schemas, routes and errors) with its generated spec committed as `docs/openapi.json`, API-key auth, the read-only customer and order routes, the eligibility route and the store clock, the policy text route, the write layer (idempotency keys + audit log, migration 0002), the money writes (refunds, cancel, replacements), the ticket routes (queue, reply, escalate, resolve; migration 0003), the ops routes (`/health`, `POST /v1/admin/reset`), fault injection (`store/api/faults.py`), `just serve-store`. MCP SDK chosen (official `mcp` 2.3.0, spec 2026-07-28; see Settled Dec 13). Next: Phase 2, starting with `store_client.py`. The task list is the design doc's *Implementation plan* tab. `mcp_server` and `agent` are empty package skeletons; `evals/` is empty.
 
 ## Local database
 
@@ -172,7 +172,7 @@ These guards stop mistakes, not a determined command; CI and the `main` ruleset 
 ## Open decisions
 
 Record the outcome in the design doc when settled.
-- MCP SDK support for spec 2026-07-28 (`input_required`, `server/discover`); fall back to 2025-11-25 if needed.
+- Manager approval (R7), before Phase 4 (Store design tab, Open decisions): who answers an approval (any name, or a known manager?); how the host routes it (one elicitation callback serves every question, so approvals must be told apart from customer questions and never reach the model); whether the store verifies it (today it checks only that `approved_by` is present: trust the MCP server, check a manager list, or require a signed approval tied to order, amount and case).
 
 Settled (recorded in the design doc, Nov 22):
 - Status columns: `VARCHAR` + `CHECK`, not Postgres `ENUM`.
@@ -200,3 +200,6 @@ Settled Dec 8–9 (see Store API, ticket routes; the table is in the Store desig
 
 Settled Dec 9 (see Store API, Faults):
 - Faults are switched on only by the reset body; one seeded draw per request; 500s before the handler plus a lost-response rate for POSTs; `rename` applies to every response.
+
+Settled Dec 13 (Build Spec tab, open questions):
+- MCP SDK: the official Python SDK, `mcp`, pinned to 2.3.0, not FastMCP; protocol 2026-07-28 from the start (a stdio spike confirmed `server/discover` and `input_required`, and that one server still serves 2025-11-25 hosts). At 2026-07-28 the server can't call the client: a tool that needs an answer returns `InputRequiredResult`, and the client retries with the answers. Ask for input with `Annotated[T, Resolve(fn)]` parameters (filled by our code, hidden from the model, asked on either protocol version). Resolvers re-run every round, so keep them safe to repeat. Never return `InputRequiredResult` from an `MCPServer` tool body: it fails on pre-2026 connections.
