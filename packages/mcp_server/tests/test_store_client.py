@@ -236,7 +236,7 @@ async def test_an_unreachable_store_is_not_retried(store: FakeStore, settings: A
     error = await failure(store, settings, "get_order")
 
     assert (error.code, error.status) == (UNREACHABLE, None)
-    assert "http://store.test" in error.message
+    assert error.message == "Could not reach the store at http://store.test: Connection refused"
     assert len(store.requests) == 1
 
 
