@@ -1,0 +1,45 @@
+"""The Hearth & Kettle support MCP server (official `mcp` SDK, protocol 2026-07-28).
+
+`build_server` wires the tools to a store client; `main` builds that client from the
+`MCP_*` settings and serves over stdio. stdout carries the protocol, so nothing else may
+print there: logs go to stderr.
+"""
+
+import logging
+import sys
+
+from mcp.server.mcpserver import MCPServer
+
+from mcp_server.context import AppContext, StoreFactory, lifespan_for
+from mcp_server.settings import ConfigError, load_settings
+from mcp_server.store_client import StoreClient
+from mcp_server.tools import customers
+
+INSTRUCTIONS = """\
+Support tools for Hearth & Kettle, an online kitchenware store. Start every ticket with \
+find_customer. The store enforces the refund policy and computes every amount: never \
+promise a refund the store hasn't confirmed."""
+
+
+def build_server(make_store: StoreFactory) -> MCPServer[AppContext]:
+    server: MCPServer[AppContext] = MCPServer(
+        "hearth-and-kettle-support",
+        title="Hearth & Kettle support",
+        instructions=INSTRUCTIONS,
+        lifespan=lifespan_for(make_store),
+    )
+    customers.register(server)
+    return server
+
+
+def main() -> None:
+    logging.basicConfig(stream=sys.stderr, level=logging.INFO)
+    # httpx2 logs every request URL at INFO, and a customer search puts an email or a name
+    # in the query string: keep customers' details out of the logs.
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
+    try:
+        settings = load_settings()
+    except ConfigError as e:
+        print(e, file=sys.stderr)
+        sys.exit(2)
+    build_server(lambda: StoreClient(settings)).run("stdio")
