@@ -603,6 +603,18 @@ wheels = [
 name = "mcp-server"
 version = "0.1.0"
 source = { editable = "packages/mcp_server" }
+dependencies = [
+    { name = "httpx2" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx2", specifier = ">=2.17.0" },
+    { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "pydantic-settings", specifier = ">=2.16.3" },
+]
 
 [[package]]
 name = "mcp-support-agent"
