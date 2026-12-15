@@ -7,6 +7,7 @@ scratch, so a shell's MCP_* variables can't leak in.
 import os
 import subprocess
 import sys
+from importlib.metadata import version
 
 import pytest
 from mcp import StdioServerParameters
@@ -26,7 +27,11 @@ async def test_the_server_starts_on_stdio_and_lists_its_tools() -> None:
     )
     async with Client(params) as client:
         tools = (await client.list_tools()).tools
+        info, protocol = client.server_info, client.protocol_version
 
+    assert protocol == "2026-07-28"
+    assert info is not None
+    assert (info.name, info.version) == ("hearth-and-kettle-support", version("mcp-server"))
     assert [t.name for t in tools] == [
         "find_customer",
         "list_orders",

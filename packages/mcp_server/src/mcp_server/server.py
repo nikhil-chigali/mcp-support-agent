@@ -7,6 +7,7 @@ print there: logs go to stderr.
 
 import logging
 import sys
+from importlib.metadata import version
 
 from mcp.server.mcpserver import MCPServer
 
@@ -27,6 +28,7 @@ def build_server(make_store: StoreFactory) -> MCPServer[AppContext]:
     server: MCPServer[AppContext] = MCPServer(
         "hearth-and-kettle-support",
         title="Hearth & Kettle support",
+        version=version("mcp-server"),  # from pyproject.toml; hosts show it as serverInfo
         instructions=INSTRUCTIONS,
         lifespan=lifespan_for(make_store),
     )

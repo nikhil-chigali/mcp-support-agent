@@ -72,3 +72,14 @@ test *args:
 # All tests, failing unless policy.py has 100% line and branch coverage (CI runs this)
 test-cov:
     uv run pytest packages --cov=store.policy --cov-branch --cov-report=term-missing --cov-fail-under=100
+
+# --- MCP server -------------------------------------------------------------
+
+# MCP Inspector, pinned so a new release can't change what we see; bump it on purpose.
+inspector_version := "2.19.0"
+
+# Loads MCP_STORE_* from .env inside the server process, so the key never appears on a command line.
+# era: auto and modern negotiate 2026-07-28; legacy (Inspector's own default) 2025-11-25.
+# MCP Inspector (web UI) on the stdio server; run `just serve-store` first
+inspect era="auto":
+    npx -y @modelcontextprotocol/inspector@{{inspector_version}} --web --protocol-era {{era}} -- uv run --env-file .env python -m mcp_server

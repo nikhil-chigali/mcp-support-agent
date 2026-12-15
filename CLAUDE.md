@@ -17,7 +17,7 @@ The design doc is the source of truth: **Support Desk MCP — Build Spec** (http
 
 ## Status
 
-Phase 1 (store backend) is done; Phase 2 (read-only MCP server) is next. Done: uv workspace with all three packages (only `store` has code), Postgres via docker compose, store models (`store/models.py`), Alembic migration 0001, justfile, schema smoke tests, CI with a required check on `main`, pre-commit and Claude Code hooks, the seed (`store/seed/`), the refund policy (`store/policy.py`), the REST API contract (`store/api/`: schemas, routes and errors) with its generated spec committed as `docs/openapi.json`, API-key auth, the read-only customer and order routes, the eligibility route and the store clock, the policy text route, the write layer (idempotency keys + audit log, migration 0002), the money writes (refunds, cancel, replacements), the ticket routes (queue, reply, escalate, resolve; migration 0003), the ops routes (`/health`, `POST /v1/admin/reset`), fault injection (`store/api/faults.py`), `just serve-store`. MCP SDK chosen (official `mcp` 2.3.0, spec 2026-07-28; see Settled Dec 13). Phase 2 so far: `mcp_server/store_client.py` (the store's HTTP client) and the MCP server over stdio with the four read-only tools (`find_customer`, `list_orders`, `get_order`, `check_refund_eligibility`). Next: `just inspect` (#29). The task list is the design doc's *Implementation plan* tab. `agent` is an empty package skeleton; `evals/` is empty.
+Phase 1 (store backend) is done; Phase 2 (read-only MCP server) is next. Done: uv workspace with all three packages (only `store` has code), Postgres via docker compose, store models (`store/models.py`), Alembic migration 0001, justfile, schema smoke tests, CI with a required check on `main`, pre-commit and Claude Code hooks, the seed (`store/seed/`), the refund policy (`store/policy.py`), the REST API contract (`store/api/`: schemas, routes and errors) with its generated spec committed as `docs/openapi.json`, API-key auth, the read-only customer and order routes, the eligibility route and the store clock, the policy text route, the write layer (idempotency keys + audit log, migration 0002), the money writes (refunds, cancel, replacements), the ticket routes (queue, reply, escalate, resolve; migration 0003), the ops routes (`/health`, `POST /v1/admin/reset`), fault injection (`store/api/faults.py`), `just serve-store`. MCP SDK chosen (official `mcp` 2.3.0, spec 2026-07-28; see Settled Dec 13). Phase 2 so far: `mcp_server/store_client.py` (the store's HTTP client) and the MCP server over stdio with the four read-only tools (`find_customer`, `list_orders`, `get_order`, `check_refund_eligibility`), and `just inspect` (MCP Inspector). Next: Claude Desktop answers "what did jane@ order?" (#30). The task list is the design doc's *Implementation plan* tab. `agent` is an empty package skeleton; `evals/` is empty.
 
 ## Local database
 
@@ -103,7 +103,7 @@ Every number a person reads (windows, thresholds, the R3 fee) comes from the con
 
 `packages/mcp_server/`: an `MCPServer` (`mcp==2.3.0`, pinned exactly) over its own HTTP client for the store. `uv run python -m mcp_server` serves over stdio (store key from `MCP_STORE_API_KEY`; see Settings).
 
-- **Server** (`server.py`): `build_server(make_store)` creates the `MCPServer` and registers each tool module; `main()` loads the settings (exits 2 with the message on `ConfigError`) and runs stdio. stdout carries the protocol: never `print` to it; logs go to stderr. The `httpx2` logger is held at WARNING because request URLs carry customers' emails and names.
+- **Server** (`server.py`): `build_server(make_store)` creates the `MCPServer` (its `serverInfo.version` is the package version, read with `importlib.metadata`) and registers each tool module; `main()` loads the settings (exits 2 with the message on `ConfigError`) and runs stdio. stdout carries the protocol: never `print` to it; logs go to stderr. The `httpx2` logger is held at WARNING because request URLs carry customers' emails and names.
 - **Shared state** (`context.py`): the lifespan opens one `StoreClient` for the server's life and yields `AppContext(store=...)`. A tool takes `ctx: ToolContext` and calls `store(ctx)`. `ToolContext` must stay a plain `TypeAlias`, never a `type` statement: the SDK finds the context parameter by its annotation, and through a `TypeAliasType` `ctx` would become a tool argument (a test catches this).
 - **Tools** (`tools/<area>.py`, each with `register(server)`): an async function with `@server.tool(title=..., annotations=ToolAnnotations(...))`. The docstring is the description the model reads: say when to use the tool and when not. Arguments are `Annotated[..., Field(description=...)]`, with the spec's limits (e.g. `min_length`) so bad input is refused before the store. Return a Pydantic model: the SDK adds an `outputSchema`, and results carry `structuredContent` plus a JSON text rendering.
 - **Errors** (`errors.py`): wrap every store call in `with store_errors():`, which turns `StoreError` into `ToolError` (an `isError` result the model reads). Any other exception reaches the model as just "Error executing tool <name>". `tool_message` adds the store's `details.errors` (a 400's message is only "Invalid request.") and a retry hint unless the store's message gives one. `store_errors(not_found="...")` adds a tool's hint to a 404: which id to check and which tool gives it. Per-code messages saying what to try next come in Phase 3.
@@ -145,6 +145,7 @@ just test [args]       # uv run pytest packages [args]
 just test-cov          # all tests; fails unless store/policy.py has 100% line + branch coverage
 just openapi           # regenerate docs/openapi.json from the store API (commit it with the change)
 just serve-store       # the store API on 127.0.0.1:8000 (/docs), reloading; STORE_* from .env
+just inspect [era]     # MCP Inspector 2.19.0 (web) on the stdio server; era auto (2026-07-28) | modern | legacy
 ```
 
 Single test: `just test packages/store/tests/test_policy.py::test_name`.
@@ -153,7 +154,9 @@ Any warning fails the test run (`filterwarnings = ["error"]` in the root `pyproj
 
 Database tests use the `test_engine` fixture (`packages/store/tests/conftest.py`): it migrates `store_test` to head and skips when Postgres is down. CI sets `STORE_REQUIRE_DB=1`, which turns that skip into a failure.
 
-Planned recipes from the design doc, added when their code exists: `inspect` (MCP Inspector), `agent`, `eval`. `migrate` and `migration-check` gain `mcp_server` lines once the case store has its own Alembic setup.
+`just inspect` needs Node (npx) and a running store. Inspector launches the server as `uv run --env-file .env python -m mcp_server`, so the server loads `MCP_*` itself and the key never reaches a command line; Claude can't run the recipe (the guard blocks `.env`), so to check it, run Inspector's CLI mode with `-e` throwaway keys against a store on `store_test`: `npx -y @modelcontextprotocol/inspector@2.19.0 --cli -e MCP_STORE_URL=... -e MCP_STORE_API_KEY=... --protocol-era auto --method tools/list -- uv run python -m mcp_server` (also `--method initialize` for the negotiated version, `--method tools/call --tool-name X --tool-arg k=v`). Always pass `--protocol-era`: Inspector defaults to `legacy` (2025-11-25).
+
+Planned recipes from the design doc, added when their code exists: `agent`, `eval`. `migrate` and `migration-check` gain `mcp_server` lines once the case store has its own Alembic setup.
 
 ## CI and branch rules
 
@@ -232,6 +235,10 @@ Settled Dec 13 (#27; Build Spec tab, MCP server, Tool results):
 - Tools return structured results (Pydantic models → `structuredContent` + `outputSchema`).
 - `find_customer` masks emails in name-search results; an email search shows the email in full.
 - The server reads its settings from environment variables only, never a file: a just recipe loads `.env` for itself (`uv run --env-file`), and Claude Desktop passes them in its `env` config.
+
+Settled Dec 13 (#29; see Commands):
+- MCP Inspector is pinned (`inspector_version` in the justfile, 2.19.0); bump it on purpose.
+- The server Inspector launches loads `.env` itself (`uv run --env-file .env`), not Inspector `-e` flags, so the key stays off command lines and out of Inspector's settings. `MCP_STORE_API_KEY` is in `.env.example`.
 
 Settled Dec 13 (#28; Build Spec tab, MCP server, Read-only tools):
 - No `case_id` on the read tools until Phase 4, when `open_case` arrives with it (not an unchecked string now).
