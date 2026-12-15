@@ -69,7 +69,7 @@ Each layer talks only to the one below it. `mcp_server` never imports `store`, a
 |---|---|---|
 | 0 · Setup | uv workspace, Postgres in Docker, CI, hooks | ✅ done |
 | 1 · Backend | schema and migrations, deterministic seed, refund policy, the store API (reads, money writes, tickets, reset, fault injection), `just serve-store` | ✅ done |
-| 2 · Read-only MCP server | `find_customer`, `list_orders`, `get_order`, `check_refund_eligibility` | ⬜ |
+| 2 · Read-only MCP server | `find_customer`, `list_orders`, `get_order`, `check_refund_eligibility` over stdio; MCP Inspector; Claude Desktop | ✅ done |
 | 3 · Write tools | refund, cancel, replace, reply, escalate; idempotency | ⬜ |
 | 4 · State and elicitation | cases, `input_required`, resources, prompts | ⬜ |
 | 5 · Agent v1 | tool-use loop, approval gate, queue runner | ⬜ |
@@ -164,6 +164,31 @@ just inspect legacy    # the same server as a 2025-11-25 host sees it
 ```
 
 Inspector launches the server over stdio itself, as `uv run --env-file .env python -m mcp_server`, so the server reads `MCP_STORE_API_KEY` from `.env` (copy the line from `.env.example`). The default era, `auto`, negotiates protocol 2026-07-28; Inspector on its own defaults to `legacy`.
+
+### Using the MCP server from Claude Desktop
+
+Claude Desktop launches the server itself over stdio, from its own config file (on macOS, `~/Library/Application Support/Claude/claude_desktop_config.json`; Settings → Developer → Edit Config opens it). Add the server under `mcpServers`:
+
+```json
+{
+  "mcpServers": {
+    "hearth-and-kettle": {
+      "command": "/absolute/path/to/uv",
+      "args": ["run", "--directory", "/absolute/path/to/mcp-support-agent", "python", "-m", "mcp_server"],
+      "env": {
+        "MCP_STORE_URL": "http://127.0.0.1:8000",
+        "MCP_STORE_API_KEY": "<the mcp-server key from STORE_API_KEYS in your .env>"
+      }
+    }
+  }
+}
+```
+
+- **Absolute paths.** Desktop doesn't use your shell's `PATH`, and it starts the server in an undefined working directory, so give `uv` by its full path (`which uv`) and point `--directory` at your clone.
+- **The key goes in `env`.** The server reads only environment variables, and Desktop passes the server only the few it is given. This file lives outside the repo; never copy it into the repo.
+- **The store must be running** (`just serve-store`) before you ask anything; without it, every tool answers that the store is unreachable.
+
+Restart Claude Desktop after editing the file (quit it fully, not just close the window). The four tools show up under the tools (search and tools) menu in a new chat. If the server fails to start, Desktop says so, and its log has the reason: `tail -f ~/Library/Logs/Claude/mcp-server-hearth-and-kettle.log` (the server's own errors, such as a missing key, are on its stderr, which lands there too). The server's first line there names the protocol version it and Desktop agreed on: `grep "MCP protocol" ~/Library/Logs/Claude/mcp-server-hearth-and-kettle.log`.
 
 ## Commands
 

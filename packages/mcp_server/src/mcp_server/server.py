@@ -12,6 +12,7 @@ from importlib.metadata import version
 from mcp.server.mcpserver import MCPServer
 
 from mcp_server.context import AppContext, StoreFactory, lifespan_for
+from mcp_server.protocol_log import LogProtocolVersion
 from mcp_server.settings import ConfigError, load_settings
 from mcp_server.store_client import StoreClient
 from mcp_server.tools import customers, eligibility, orders
@@ -31,6 +32,7 @@ def build_server(make_store: StoreFactory) -> MCPServer[AppContext]:
         version=version("mcp-server"),  # from pyproject.toml; hosts show it as serverInfo
         instructions=INSTRUCTIONS,
         lifespan=lifespan_for(make_store),
+        middleware=[LogProtocolVersion()],
     )
     customers.register(server)
     orders.register(server)
