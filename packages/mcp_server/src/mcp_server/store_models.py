@@ -1,10 +1,13 @@
-"""The store's responses, as the MCP server reads them.
+"""The store's requests and responses, as the MCP server sends and reads them.
 
 Written by hand against `docs/openapi.json`. Each model mirrors the spec schema of the same
-name (or `spec_name`), and `test_store_contract.py` checks every field against it. Fields we
-don't read are ignored, so a field the store adds is harmless. Every field we do read is
-required, so a renamed or missing one fails loudly as a `StoreError` instead of reaching the
-model as `None`.
+name (or `spec_name`), and `test_store_contract.py` checks every field against it.
+
+- Responses (`StoreModel`): fields we don't read are ignored, so a field the store adds is
+  harmless. Every field we do read is required, so a renamed or missing one fails loudly as a
+  `StoreError` instead of reaching the model as `None`.
+- Requests (`StoreRequest`): every field the spec's schema has, no more (the store refuses
+  unknown fields), with the spec's required fields required here too.
 
 Enums are copied from the spec; the contract test checks the values still match.
 """
@@ -13,7 +16,7 @@ from datetime import date, datetime
 from enum import StrEnum
 from typing import ClassVar
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class StoreModel(BaseModel):
@@ -21,6 +24,18 @@ class StoreModel(BaseModel):
 
     spec_name: ClassVar[str] = ""
     """The spec schema this model mirrors, when it isn't the class name."""
+
+    @classmethod
+    def spec_schema(cls) -> str:
+        return cls.spec_name or cls.__name__
+
+
+class StoreRequest(BaseModel):
+    """A request body. Sent with `None` fields left out, so an unset optional isn't sent."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    spec_name: ClassVar[str] = ""
 
     @classmethod
     def spec_schema(cls) -> str:
@@ -68,6 +83,12 @@ class ReturnStatus(StrEnum):
 class ReplacementStatus(StrEnum):
     CREATED = "created"
     SHIPPED = "shipped"
+
+
+class MessageAuthor(StrEnum):
+    CUSTOMER = "customer"
+    AGENT = "agent"
+    HUMAN = "human"
 
 
 class Customer(StoreModel):
@@ -202,3 +223,90 @@ class Eligibility(StoreModel):
 
 class PolicyText(StoreModel):
     markdown: str
+
+
+# ---- writes: what the client sends -------------------------------------------------------------
+# `as_of` and `approved_by` are filled by the server in Phase 4, never by the model.
+
+
+class RefundCreate(StoreRequest):
+    order_item_id: int
+    amount_cents: int = Field(gt=0)
+    reason: Reason
+    as_of: date | None = None
+    approved_by: str | None = None
+
+
+class CancelRequest(StoreRequest):
+    approved_by: str | None = None
+
+
+class ReplacementCreate(StoreRequest):
+    order_item_id: int
+    reason: Reason
+    as_of: date | None = None
+
+
+class MessageCreate(StoreRequest):
+    body: str = Field(pattern=r"\S")
+
+
+class EscalateRequest(StoreRequest):
+    reason: str = Field(pattern=r"\S")
+    summary: str = Field(pattern=r"\S")
+
+
+# ---- writes: what the store answers -----------------------------------------------------------
+
+
+class ReturnInfo(StoreModel):
+    return_id: int
+    status: ReturnStatus
+
+
+class RefundOut(StoreModel):
+    refund_id: int
+    order_item_id: int
+    amount_cents: int
+    method: RefundMethod
+    rule: str
+    approved_by: str | None
+    return_: ReturnInfo | None = Field(alias="return")  # `return` is a Python keyword
+    item_refunded_total_cents: int
+
+
+class CancelOut(StoreModel):
+    order: OrderDetail
+    refunds: list[RefundRecord]
+    total_refunded_cents: int
+
+
+class ReplacementOut(StoreModel):
+    replacement_id: int
+    order_item_id: int
+    status: ReplacementStatus
+    rule: str
+    return_: ReturnInfo | None = Field(alias="return")
+
+
+class TicketMessage(StoreModel):
+    id: int
+    author: MessageAuthor
+    body: str
+    created_at: datetime
+
+
+class Escalation(StoreModel):
+    reason: str
+    summary: str
+    escalated_at: datetime
+
+
+class TicketDetail(StoreModel):
+    id: int
+    subject: str
+    status: TicketStatus
+    created_at: datetime
+    resolved_at: datetime | None
+    escalation: Escalation | None
+    messages: list[TicketMessage]

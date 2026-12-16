@@ -7,6 +7,9 @@ anything this client relies on fails here:
 - every endpoint the client calls is a GET in the spec, its query parameters exist, and the
   spec's required query parameters are ones the client can send;
 - each endpoint's 200 body is the schema its response model mirrors;
+- every write is a POST in the spec with the client's body schema and success status, and
+  requires `X-Case-Id`, plus `Idempotency-Key` exactly where the client sends one;
+- every request model has exactly the spec's fields, required exactly where the spec says;
 - every field a model reads exists in that schema with the same type, and the model expects
   `None` exactly when the spec allows `null`; a field the model requires is required there;
 - every enum has the spec's values.
@@ -22,8 +25,14 @@ from typing import Any, Union, get_args, get_origin
 import pytest
 
 from mcp_server import store_client, store_models
-from mcp_server.store_client import ENDPOINTS, Endpoint
-from mcp_server.store_models import StoreModel
+from mcp_server.store_client import (
+    ENDPOINTS,
+    HEADER_MAX_LENGTH,
+    WRITE_ENDPOINTS,
+    Endpoint,
+    WriteEndpoint,
+)
+from mcp_server.store_models import StoreModel, StoreRequest
 
 SPEC_PATH = Path(__file__).parents[3] / "docs" / "openapi.json"
 SPEC = json.loads(SPEC_PATH.read_text())
@@ -33,6 +42,10 @@ MODELS = [
     m for m in vars(store_models).values() if isinstance(m, type) and issubclass(m, StoreModel)
 ]
 MODELS.remove(StoreModel)
+REQUESTS = [
+    m for m in vars(store_models).values() if isinstance(m, type) and issubclass(m, StoreRequest)
+]
+REQUESTS.remove(StoreRequest)
 ENUMS = [e for e in vars(store_models).values() if isinstance(e, type) and issubclass(e, StrEnum)]
 ENUMS.remove(StrEnum)
 
@@ -74,7 +87,7 @@ def model_type(annotation: Any) -> tuple[Any, ...]:
         return ("nullable", model_type(options[0]))
     if origin is list:
         return ("array", model_type(get_args(annotation)[0]))
-    if isinstance(annotation, type) and issubclass(annotation, StoreModel):
+    if isinstance(annotation, type) and issubclass(annotation, StoreModel | StoreRequest):
         return ("ref", annotation.spec_schema())
     if isinstance(annotation, type) and issubclass(annotation, StrEnum):
         return ("ref", annotation.__name__)
@@ -87,6 +100,12 @@ def model_type(annotation: Any) -> tuple[Any, ...]:
 def test_every_endpoint_is_listed() -> None:
     declared = {v for v in vars(store_client).values() if isinstance(v, Endpoint)}
     assert declared == set(ENDPOINTS)
+    writes = {v for v in vars(store_client).values() if isinstance(v, WriteEndpoint)}
+    assert writes == set(WRITE_ENDPOINTS)
+
+
+def path_params_of(path: str) -> set[str]:
+    return {part.split("}")[0] for part in path.split("{")[1:]}
 
 
 @pytest.mark.parametrize("endpoint", ENDPOINTS, ids=lambda e: e.path)
@@ -102,15 +121,52 @@ def test_endpoint_is_in_the_spec(endpoint: Endpoint[Any]) -> None:
     assert required <= endpoint.query, f"the spec now requires {required - endpoint.query}"
 
     path_params = {p["name"] for p in params if p["in"] == "path"}
-    assert path_params == {part.split("}")[0] for part in endpoint.path.split("{")[1:]}, (
-        "the path's parameters changed"
-    )
+    assert path_params == path_params_of(endpoint.path), "the path's parameters changed"
 
 
 @pytest.mark.parametrize("endpoint", ENDPOINTS, ids=lambda e: e.path)
 def test_endpoint_response_is_the_models_schema(endpoint: Endpoint[Any]) -> None:
     ok = SPEC["paths"][endpoint.path]["get"]["responses"]["200"]
     schema = ok["content"]["application/json"]["schema"]
+    assert ref_name(schema) == endpoint.response.spec_schema()
+
+
+@pytest.mark.parametrize("endpoint", WRITE_ENDPOINTS, ids=lambda e: e.path)
+def test_write_endpoint_is_in_the_spec(endpoint: WriteEndpoint[Any, Any]) -> None:
+    assert endpoint.path in SPEC["paths"], f"{endpoint.path} is gone from the spec"
+    operation = SPEC["paths"][endpoint.path].get("post")
+    assert operation is not None, f"POST {endpoint.path} is gone from the spec"
+    params = operation.get("parameters", [])
+
+    assert {p["name"] for p in params if p["in"] == "path"} == path_params_of(endpoint.path)
+    assert not [p for p in params if p["in"] == "query" and p.get("required")], (
+        "the spec now requires a query parameter on a write"
+    )
+    headers = {p["name"]: p for p in params if p["in"] == "header"}
+    expected = {"X-Case-Id"} | ({"Idempotency-Key"} if endpoint.idempotent else set())
+    required = {name for name, p in headers.items() if p.get("required")}
+    assert required == expected, f"required headers are now {sorted(required)}"
+    for name in expected:
+        limits = headers[name]["schema"]
+        assert (limits.get("minLength"), limits.get("maxLength")) == (1, HEADER_MAX_LENGTH), (
+            f"{name}'s length limits changed"
+        )
+
+
+@pytest.mark.parametrize("endpoint", WRITE_ENDPOINTS, ids=lambda e: e.path)
+def test_write_endpoint_body_and_response(endpoint: WriteEndpoint[Any, Any]) -> None:
+    operation = SPEC["paths"][endpoint.path]["post"]
+    body = operation["requestBody"]["content"]["application/json"]["schema"]
+    if "anyOf" in body:  # an optional body: the schema or null
+        body = spec_type(body)
+        assert body[0] == "nullable", f"unexpected body {body}"
+        assert body[1] == ("ref", endpoint.request.spec_schema())
+    else:
+        assert ref_name(body) == endpoint.request.spec_schema()
+
+    successes = {code for code in operation["responses"] if code.startswith("2")}
+    assert successes == {str(endpoint.status)}, f"success status is now {sorted(successes)}"
+    schema = operation["responses"][str(endpoint.status)]["content"]["application/json"]["schema"]
     assert ref_name(schema) == endpoint.response.spec_schema()
 
 
@@ -136,9 +192,29 @@ def test_model_fields_match_the_spec(model: type[StoreModel]) -> None:
     properties = schema["properties"]
     required = set(schema.get("required", []))
 
-    for field_name, info in model.model_fields.items():
+    for attribute, info in model.model_fields.items():
+        field_name = info.alias or attribute  # `return_` reads the spec's `return`
         assert field_name in properties, f"{name}.{field_name} is gone from the spec"
         assert field_name in required, f"{name}.{field_name} is no longer required"
+        assert model_type(info.annotation) == spec_type(properties[field_name]), (
+            f"{name}.{field_name} changed type"
+        )
+
+
+@pytest.mark.parametrize("model", REQUESTS, ids=lambda m: m.__name__)
+def test_request_fields_match_the_spec(model: type[StoreRequest]) -> None:
+    """Exactly the spec's fields (the store refuses unknown ones), required where it says."""
+    name = model.spec_schema()
+    assert name in SCHEMAS, f"schema {name} is gone from the spec"
+    schema = SCHEMAS[name]
+    properties = schema["properties"]
+    required = set(schema.get("required", []))
+
+    assert set(model.model_fields) == set(properties), f"{name}'s fields changed"
+    for field_name, info in model.model_fields.items():
+        assert info.is_required() == (field_name in required), (
+            f"{name}.{field_name}: required in the spec is now {field_name in required}"
+        )
         assert model_type(info.annotation) == spec_type(properties[field_name]), (
             f"{name}.{field_name} changed type"
         )
