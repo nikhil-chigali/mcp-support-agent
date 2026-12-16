@@ -76,6 +76,61 @@ ELIGIBILITY = {
     "explanation": "Damaged on arrival, within 30 days.",
 }
 
+REFUND_RECORD = {
+    "id": 88,
+    "order_id": 12,
+    "order_item_id": 31,
+    "amount_cents": 4999,
+    "method": "original_payment",
+    "reason": "damaged",
+    "rule": "R2",
+    "approved_by": None,
+    "created_at": "2026-06-01T12:00:00Z",
+}
+REFUND_OUT = {
+    "refund_id": 88,
+    "order_item_id": 31,
+    "amount_cents": 4999,
+    "method": "original_payment",
+    "rule": "R2",
+    "approved_by": None,
+    "return": {"return_id": 5, "status": "awaiting"},
+    "item_refunded_total_cents": 4999,
+}
+CANCEL_OUT = {
+    "order": {**ORDER_DETAIL, "status": "cancelled", "refunds": [REFUND_RECORD]},
+    "refunds": [REFUND_RECORD],
+    "total_refunded_cents": 4999,
+}
+REPLACEMENT_OUT = {
+    "replacement_id": 9,
+    "order_item_id": 31,
+    "status": "created",
+    "rule": "R2",
+    "return": None,
+}
+TICKET_MESSAGE = {
+    "id": 301,
+    "author": "agent",
+    "body": "Your refund is on its way.",
+    "created_at": "2026-06-01T12:00:00Z",
+}
+TICKET_DETAIL = {
+    "id": 40,
+    "customer_email": "jane@example.com",
+    "subject": "Broken kettle",
+    "body": "It arrived cracked.",
+    "status": "escalated",
+    "created_at": "2026-05-31T09:00:00Z",
+    "resolved_at": None,
+    "escalation": {
+        "reason": "Customer disputes the policy.",
+        "summary": "Refund refused under R6; customer insists.",
+        "escalated_at": "2026-06-01T12:00:00Z",
+    },
+    "messages": [TICKET_MESSAGE],
+}
+
 SAMPLES: dict[str, Any] = {
     r"/v1/customers": {"customers": [CUSTOMER]},
     r"/v1/customers/\d+": CUSTOMER,
@@ -89,6 +144,11 @@ SAMPLES: dict[str, Any] = {
     r"/v1/orders/\d+": ORDER_DETAIL,
     r"/v1/order-items/\d+/eligibility": ELIGIBILITY,
     r"/v1/policy/refunds": {"markdown": "# Refunds\n"},
+    r"/v1/refunds": REFUND_OUT,
+    r"/v1/orders/\d+/cancel": CANCEL_OUT,
+    r"/v1/replacements": REPLACEMENT_OUT,
+    r"/v1/tickets/\d+/messages": TICKET_MESSAGE,
+    r"/v1/tickets/\d+/escalate": TICKET_DETAIL,
 }
 
 
