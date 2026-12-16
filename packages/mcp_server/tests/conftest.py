@@ -130,6 +130,7 @@ TICKET_DETAIL = {
     },
     "messages": [TICKET_MESSAGE],
 }
+TICKET_OPEN = {**TICKET_DETAIL, "status": "open", "escalation": None, "messages": []}
 
 SAMPLES: dict[str, Any] = {
     r"/v1/customers": {"customers": [CUSTOMER]},
@@ -147,6 +148,7 @@ SAMPLES: dict[str, Any] = {
     r"/v1/refunds": REFUND_OUT,
     r"/v1/orders/\d+/cancel": CANCEL_OUT,
     r"/v1/replacements": REPLACEMENT_OUT,
+    r"/v1/tickets/\d+": TICKET_OPEN,
     r"/v1/tickets/\d+/messages": TICKET_MESSAGE,
     r"/v1/tickets/\d+/escalate": TICKET_DETAIL,
 }

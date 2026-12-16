@@ -73,11 +73,14 @@ def not_found(message: str, **details: Any) -> Any:
 # ---- what a host sees ------------------------------------------------------------------------
 
 
-async def test_all_four_tools_are_listed_read_only(client: Client) -> None:
+READ_TOOLS = {"find_customer", "list_orders", "get_order", "check_refund_eligibility"}
+
+
+async def test_the_read_tools_are_listed_read_only(client: Client) -> None:
     tools = {t.name: t for t in (await client.list_tools()).tools}
 
-    assert set(tools) == {"find_customer", "list_orders", "get_order", "check_refund_eligibility"}
-    for tool in tools.values():
+    assert set(tools) == READ_TOOLS | {"open_case"}
+    for tool in (tools[name] for name in READ_TOOLS):
         assert tool.annotations is not None
         assert tool.annotations.read_only_hint is True, tool.name
         assert tool.annotations.open_world_hint is False, tool.name
