@@ -70,7 +70,7 @@ Each layer talks only to the one below it. `mcp_server` never imports `store`, a
 | 0 · Setup | uv workspace, Postgres in Docker, CI, hooks | ✅ done |
 | 1 · Backend | schema and migrations, deterministic seed, refund policy, the store API (reads, money writes, tickets, reset, fault injection), `just serve-store` | ✅ done |
 | 2 · Read-only MCP server | `find_customer`, `list_orders`, `get_order`, `check_refund_eligibility` over stdio; MCP Inspector; Claude Desktop | ✅ done |
-| 3 · Write tools | refund, cancel, replace, reply, escalate; idempotency | ⬜ |
+| 3 · Write tools | refund, cancel, replace, reply, escalate; idempotency (so far: the store client's writes, `open_case`) | 🔄 in progress |
 | 4 · State and elicitation | cases, `input_required`, resources, prompts | ⬜ |
 | 5 · Agent v1 | tool-use loop, approval gate, queue runner | ⬜ |
 | 6 · Evals | ticket set, grader, LLM judge, baseline | ⬜ |
@@ -188,7 +188,7 @@ Claude Desktop launches the server itself over stdio, from its own config file (
 - **The key goes in `env`.** The server reads only environment variables, and Desktop passes the server only the few it is given. This file lives outside the repo; never copy it into the repo.
 - **The store must be running** (`just serve-store`) before you ask anything; without it, every tool answers that the store is unreachable.
 
-Restart Claude Desktop after editing the file (quit it fully, not just close the window). The four tools show up under the tools (search and tools) menu in a new chat. If the server fails to start, Desktop says so, and its log has the reason: `tail -f ~/Library/Logs/Claude/mcp-server-hearth-and-kettle.log` (the server's own errors, such as a missing key, are on its stderr, which lands there too). The server's first line there names the protocol version it and Desktop agreed on: `grep "MCP protocol" ~/Library/Logs/Claude/mcp-server-hearth-and-kettle.log`.
+Restart Claude Desktop after editing the file (quit it fully, not just close the window). The server's tools show up under the tools (search and tools) menu in a new chat. If the server fails to start, Desktop says so, and its log has the reason: `tail -f ~/Library/Logs/Claude/mcp-server-hearth-and-kettle.log` (the server's own errors, such as a missing key, are on its stderr, which lands there too). The server's first line there names the protocol version it and Desktop agreed on: `grep "MCP protocol" ~/Library/Logs/Claude/mcp-server-hearth-and-kettle.log`.
 
 ## Commands
 

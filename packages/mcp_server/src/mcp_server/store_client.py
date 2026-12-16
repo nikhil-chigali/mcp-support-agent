@@ -127,6 +127,7 @@ CHECK_ELIGIBILITY = Endpoint(
     "/v1/order-items/{order_item_id}/eligibility", Eligibility, frozenset({"reason", "as_of"})
 )
 GET_REFUND_POLICY = Endpoint("/v1/policy/refunds", PolicyText)
+GET_TICKET = Endpoint("/v1/tickets/{ticket_id}", TicketDetail)
 
 ENDPOINTS: tuple[Endpoint[Any], ...] = (
     FIND_CUSTOMERS,
@@ -136,6 +137,7 @@ ENDPOINTS: tuple[Endpoint[Any], ...] = (
     GET_ORDER,
     CHECK_ELIGIBILITY,
     GET_REFUND_POLICY,
+    GET_TICKET,
 )
 
 
@@ -274,6 +276,12 @@ class StoreClient:
     async def get_refund_policy(self) -> str:
         """The customer-facing refund policy, as Markdown."""
         return (await self._get(GET_REFUND_POLICY)).markdown
+
+    # ---- tickets ---------------------------------------------------------------------------
+
+    async def get_ticket(self, ticket_id: int) -> TicketDetail:
+        """One ticket with its whole thread, oldest message first."""
+        return await self._get(GET_TICKET, ticket_id=ticket_id)
 
     # ---- writes (never retried; see the module docstring) -----------------------------------
 

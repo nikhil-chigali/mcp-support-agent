@@ -304,7 +304,9 @@ class Escalation(StoreModel):
 
 class TicketDetail(StoreModel):
     id: int
+    customer_email: str
     subject: str
+    body: str
     status: TicketStatus
     created_at: datetime
     resolved_at: datetime | None

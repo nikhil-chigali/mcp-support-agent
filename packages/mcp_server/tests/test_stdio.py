@@ -33,6 +33,7 @@ async def test_the_server_starts_on_stdio_and_lists_its_tools() -> None:
     assert info is not None
     assert (info.name, info.version) == ("hearth-and-kettle-support", version("mcp-server"))
     assert [t.name for t in tools] == [
+        "open_case",
         "find_customer",
         "list_orders",
         "get_order",
