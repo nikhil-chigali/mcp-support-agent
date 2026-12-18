@@ -15,14 +15,23 @@ from mcp_server.context import AppContext, StoreFactory, lifespan_for
 from mcp_server.protocol_log import LogProtocolVersion
 from mcp_server.settings import ConfigError, load_settings
 from mcp_server.store_client import StoreClient
-from mcp_server.tools import cases, customers, eligibility, orders, refunds
+from mcp_server.tools import (
+    cancellations,
+    cases,
+    customers,
+    eligibility,
+    orders,
+    refunds,
+    replacements,
+)
 
 INSTRUCTIONS = """\
 Support tools for Hearth & Kettle, an online kitchenware store. Start every ticket with \
 open_case, which returns the ticket and a case_id that every write needs. Then \
 find_customer (by the ticket's email), and list_orders and get_order to find the order it is \
-about. Before offering any refund or replacement, call check_refund_eligibility; refund \
-with issue_refund and the case_id. The store enforces the refund policy and computes every \
+about. Before offering any refund or replacement, call check_refund_eligibility; then \
+issue_refund or create_replacement with the case_id. An order that hasn't shipped can be \
+called off whole with cancel_order. The store enforces the refund policy and computes every \
 amount: never promise a refund the store hasn't confirmed. Amounts are integer cents \
 (4999 = $49.99)."""
 
@@ -41,6 +50,8 @@ def build_server(make_store: StoreFactory) -> MCPServer[AppContext]:
     orders.register(server)
     eligibility.register(server)
     refunds.register(server)
+    replacements.register(server)
+    cancellations.register(server)
     return server
 
 
