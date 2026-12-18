@@ -52,7 +52,8 @@ def opened(case: Case, ticket: TicketDetail, *, new: bool) -> OpenedCase:
         )
     if ticket.status in FINAL_STATUSES:
         summary += (
-            f" The ticket is already {ticket.status}: it can't be replied to or escalated again."
+            f" The ticket is already {ticket.status}, which is final: it can't be replied to "
+            "or changed."
         )
     return OpenedCase(
         case_id=case.case_id,

@@ -23,6 +23,7 @@ from mcp_server.tools import (
     orders,
     refunds,
     replacements,
+    tickets,
 )
 
 INSTRUCTIONS = """\
@@ -31,7 +32,8 @@ open_case, which returns the ticket and a case_id that every write needs. Then \
 find_customer (by the ticket's email), and list_orders and get_order to find the order it is \
 about. Before offering any refund or replacement, call check_refund_eligibility; then \
 issue_refund or create_replacement with the case_id. An order that hasn't shipped can be \
-called off whole with cancel_order. The store enforces the refund policy and computes every \
+called off whole with cancel_order. Finish with reply_to_ticket, or escalate_ticket when \
+a person must decide. The store enforces the refund policy and computes every \
 amount: never promise a refund the store hasn't confirmed. Amounts are integer cents \
 (4999 = $49.99)."""
 
@@ -52,6 +54,7 @@ def build_server(make_store: StoreFactory) -> MCPServer[AppContext]:
     refunds.register(server)
     replacements.register(server)
     cancellations.register(server)
+    tickets.register(server)
     return server
 
 
