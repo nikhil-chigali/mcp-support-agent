@@ -84,6 +84,8 @@ async def test_the_read_tools_are_listed_read_only(client: Client) -> None:
         "issue_refund",
         "create_replacement",
         "cancel_order",
+        "reply_to_ticket",
+        "escalate_ticket",
     }
     for tool in (tools[name] for name in READ_TOOLS):
         assert tool.annotations is not None
