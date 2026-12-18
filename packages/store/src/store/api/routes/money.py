@@ -58,6 +58,7 @@ def return_info(ret: Return | None) -> ReturnInfo | None:
         ErrorCode.NOT_FOUND,
         ErrorCode.APPROVAL_REQUIRED,
         ErrorCode.ALREADY_REFUNDED,
+        ErrorCode.ALREADY_REPLACED,
         ErrorCode.IDEMPOTENCY_CONFLICT,
         ErrorCode.NOT_ELIGIBLE,
         ErrorCode.AMOUNT_EXCEEDS_MAX,
@@ -195,6 +196,7 @@ def cancel_order(
     responses=error_responses(
         ErrorCode.NOT_FOUND,
         ErrorCode.ALREADY_REFUNDED,
+        ErrorCode.ALREADY_REPLACED,
         ErrorCode.IDEMPOTENCY_CONFLICT,
         ErrorCode.NOT_ELIGIBLE,
         ErrorCode.REMEDY_NOT_ALLOWED,

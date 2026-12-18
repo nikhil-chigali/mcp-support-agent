@@ -1,4 +1,4 @@
-"""The refund policy, R1-R8, as pure functions.
+"""The refund policy, R1-R9, as pure functions.
 
 No database, no clock, no HTTP. The API layer reads the facts (with the order row
 locked, for R7) and passes them in with `as_of`, the date the ticket was filed.
@@ -16,6 +16,8 @@ Rules (Store design):
   R7  Approval needed when the order's total refunded, including this refund,
       goes over $200 (per order, running total).
   R8  Never refund more than what is left on the line.
+  R9  One remedy per item: a replaced line gets no refund and no second replacement,
+      and a line with any refund can't be replaced.
 
 Days are calendar days in UTC; the delivery day is day 0.
 """
@@ -69,6 +71,7 @@ class ItemFacts:
     qty: int
     refunded_cents: int = 0  # already refunded on this line (R8)
     order_refunded_cents: int = 0  # already refunded on the whole order (R7)
+    replacement_id: int | None = None  # a replacement already sent for this line (R9)
 
     @property
     def paid_cents(self) -> int:
@@ -154,6 +157,13 @@ def check_eligibility(facts: ItemFacts, reason: Reason, as_of: date) -> Eligibil
     status = facts.order_status
     if status is OrderStatus.CANCELLED:
         return _deny(facts, None, "The order was cancelled; its items were refunded then.")
+    if facts.replacement_id is not None:
+        return _deny(
+            facts,
+            "R9",
+            f"Already replaced (replacement {facts.replacement_id}): each item gets one "
+            "remedy, so it can't be refunded or replaced again.",
+        )
     if facts.remaining_cents == 0:
         return _deny(facts, "R8", f"Already refunded in full ({usd(facts.paid_cents)}).")
     if status is OrderStatus.PLACED:
@@ -204,12 +214,15 @@ def _delivered(facts: ItemFacts, reason: Reason, as_of: date) -> Eligibility:
             if needs_return
             else f"no return needed (under {usd(RETURN_THRESHOLD_CENTS)})"
         )
+        if facts.refunded_cents:  # R9: part refunded, so a replacement is off the table
+            offer, remedies = "a refund of what is left, no replacement (R9)", (Remedy.REFUND,)
+        else:
+            offer, remedies = "full refund or a replacement", (Remedy.REFUND, Remedy.REPLACEMENT)
         return _grant(
             facts,
             "R2",
-            f"{when}: {reason} within {REFUND_WINDOW_DAYS} days, full refund or a replacement; "
-            f"{return_note}.",
-            remedies=(Remedy.REFUND, Remedy.REPLACEMENT),
+            f"{when}: {reason} within {REFUND_WINDOW_DAYS} days, {offer}; {return_note}.",
+            remedies=remedies,
             return_required=needs_return,
         )
 
@@ -294,10 +307,29 @@ def _deny(facts: ItemFacts, rule: str | None, explanation: str) -> Eligibility:
     )
 
 
-def _require(eligibility: Eligibility, remedy: Remedy) -> None:
+def _require(facts: ItemFacts, eligibility: Eligibility, remedy: Remedy) -> None:
     if not eligibility.eligible:
-        code = "already_refunded" if eligibility.rule == "R8" else "not_eligible"
-        raise PolicyError(code, eligibility.explanation, rule=eligibility.rule)
+        # A literal choice, not a lookup: test_api_contract reads the codes from this source.
+        rule = eligibility.rule
+        code = (
+            "already_refunded"
+            if rule == "R8"
+            else "already_replaced"
+            if rule == "R9"
+            else "not_eligible"
+        )
+        details: dict[str, Any] = {"rule": eligibility.rule}
+        if eligibility.rule == "R9":
+            details["replacement_id"] = facts.replacement_id
+        raise PolicyError(code, eligibility.explanation, **details)
+    if remedy is Remedy.REPLACEMENT and facts.refunded_cents and eligibility.rule == "R2":
+        raise PolicyError(
+            "remedy_not_allowed",
+            f"{usd(facts.refunded_cents)} of this item was already refunded: each item gets "
+            "one remedy (R9), so it can't also be replaced. Refund what is left instead.",
+            rule="R9",
+            remedies=list(eligibility.remedies),
+        )
     if remedy not in eligibility.remedies:
         raise PolicyError(
             "remedy_not_allowed",
@@ -321,7 +353,7 @@ def plan_refund(
     if amount_cents <= 0:
         raise ValueError("amount_cents must be positive; the API validates this first")
     eligibility = check_eligibility(facts, reason, as_of)
-    _require(eligibility, Remedy.REFUND)
+    _require(facts, eligibility, Remedy.REFUND)
     assert eligibility.rule is not None and eligibility.method is not None
     if amount_cents > eligibility.max_refund_cents:
         raise PolicyError(
@@ -352,7 +384,7 @@ def plan_refund(
 
 def plan_replacement(facts: ItemFacts, reason: Reason, as_of: date) -> ReplacementPlan:
     eligibility = check_eligibility(facts, reason, as_of)
-    _require(eligibility, Remedy.REPLACEMENT)
+    _require(facts, eligibility, Remedy.REPLACEMENT)
     assert eligibility.rule is not None
     return ReplacementPlan(rule=eligibility.rule, return_required=eligibility.return_required)
 

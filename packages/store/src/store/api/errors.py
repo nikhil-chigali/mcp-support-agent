@@ -21,6 +21,7 @@ class ErrorCode(StrEnum):
     APPROVAL_REQUIRED = "approval_required"
     NOT_FOUND = "not_found"
     ALREADY_REFUNDED = "already_refunded"
+    ALREADY_REPLACED = "already_replaced"
     ORDER_NOT_CANCELLABLE = "order_not_cancellable"
     IDEMPOTENCY_CONFLICT = "idempotency_conflict"
     INVALID_TICKET_STATE = "invalid_ticket_state"
@@ -41,6 +42,10 @@ ERRORS: dict[ErrorCode, tuple[int, str]] = {
     ),
     ErrorCode.NOT_FOUND: (404, "Unknown id"),
     ErrorCode.ALREADY_REFUNDED: (409, "The item is fully refunded (R8)"),
+    ErrorCode.ALREADY_REPLACED: (
+        409,
+        "The item was already replaced, so it gets no refund or second replacement (R9)",
+    ),
     ErrorCode.ORDER_NOT_CANCELLABLE: (409, "The order has already shipped"),
     ErrorCode.IDEMPOTENCY_CONFLICT: (409, "Idempotency-Key reused with a different body"),
     ErrorCode.INVALID_TICKET_STATE: (

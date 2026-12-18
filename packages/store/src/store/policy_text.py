@@ -61,4 +61,9 @@ manager's approval first.
 ## R8 · Never more than you paid
 
 Refunds on an item never add up to more than what was paid for it.
+
+## R9 · One remedy per item
+
+An item that was replaced can't also be refunded or replaced again, and an item that was \
+partly refunded can't be replaced.
 """

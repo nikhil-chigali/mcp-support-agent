@@ -11,6 +11,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from store.models import (
@@ -23,6 +24,7 @@ from store.models import (
     Replacement,
     Return,
 )
+from store.seed import ANCHOR
 
 from .conftest import AUTH, activity, waiting_on_locks
 
@@ -286,6 +288,54 @@ def test_replacements_are_r2_only(client, db, scenarios, scenario, reason, statu
     response = replace(client, item_of(db, scenarios, scenario, sku).id, reason)
     assert (response.status_code, error(response)["code"]) == (status, code)
     assert count(db, Replacement) == 0
+
+
+# --- R9: one remedy per item ---------------------------------------------------
+
+
+def test_a_second_replacement_is_refused_even_with_a_new_key(client: TestClient, db, scenarios):
+    """#46: a new key (another case) used to get a second replacement for the same line."""
+    kettle = item_of(db, scenarios, "r2-under-50")
+    first = replace(client, kettle.id, "damaged", key="p1")
+    again = replace(client, kettle.id, "damaged", key="p2")
+    assert (again.status_code, error(again)["code"]) == (409, "already_replaced")
+    assert error(again)["details"] == {
+        "rule": "R9",
+        "replacement_id": first.json()["replacement_id"],
+    }
+    assert count(db, Replacement) == 1
+
+
+def test_a_replaced_item_cant_be_refunded(client: TestClient, db, scenarios):
+    kettle = item_of(db, scenarios, "r2-under-50")
+    replace(client, kettle.id, "damaged")
+    response = refund(client, kettle.id, 4999, "damaged")
+    assert (response.status_code, error(response)["code"]) == (409, "already_replaced")
+    assert count(db, Refund, Refund.order_item_id == kettle.id) == 0
+    eligibility = client.get(
+        f"/v1/order-items/{kettle.id}/eligibility", params={"reason": "damaged"}, headers=AUTH
+    ).json()
+    assert (eligibility["eligible"], eligibility["rule"]) == (False, "R9")
+
+
+def test_a_partly_refunded_item_cant_be_replaced(client: TestClient, db, scenarios):
+    """r8-partial: 4 mugs, $14.00 already refunded. A refund of the rest, not a replacement."""
+    mugs = item_of(db, scenarios, "r8-partial")
+    response = replace(client, mugs.id, "damaged")
+    assert (response.status_code, error(response)["code"]) == (422, "remedy_not_allowed")
+    assert error(response)["details"]["rule"] == "R9"
+    assert count(db, Replacement) == 0
+    assert refund(client, mugs.id, 4200, "damaged").status_code == 201
+
+
+def test_the_database_allows_one_replacement_per_line(db, scenarios):
+    """The backstop for a writer that skips policy.py (R9)."""
+    kettle = item_of(db, scenarios, "r2-under-50")
+    db.add(Replacement(order_item_id=kettle.id, created_at=ANCHOR))
+    db.flush()
+    db.add(Replacement(order_item_id=kettle.id, created_at=ANCHOR))
+    with pytest.raises(IntegrityError, match="ix_replacements_order_item_id"):
+        db.flush()
 
 
 # --- R7 under concurrency: the order row lock -----------------------------------
