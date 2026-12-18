@@ -216,7 +216,10 @@ class Replacement(Base):
     __tablename__ = "replacements"
 
     id: Mapped[int] = pk()
-    order_item_id: Mapped[int] = mapped_column(ForeignKey("order_items.id"), index=True)
+    # Unique: one replacement per line (R9), the DB backstop to policy.py.
+    order_item_id: Mapped[int] = mapped_column(
+        ForeignKey("order_items.id"), index=True, unique=True
+    )
     status: Mapped[ReplacementStatus] = mapped_column(
         text_enum(ReplacementStatus, "status"),
         server_default=ReplacementStatus.CREATED.value,

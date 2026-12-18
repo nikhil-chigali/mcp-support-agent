@@ -23,7 +23,7 @@
 
 **Hearth & Kettle** is an invented online kitchenware store. Customers email in about broken kettles, parcels that never came and mugs they changed their mind about. This repo builds the whole support desk around it:
 
-- **`store`:** the store's backend (FastAPI + Postgres). It enforces the refund policy, rules R1–R8, in code: the agent proposes an amount, and the store recomputes the maximum and refuses anything over it.
+- **`store`:** the store's backend (FastAPI + Postgres). It enforces the refund policy, rules R1–R9, in code: the agent proposes an amount, and the store recomputes the maximum and refuses anything over it.
 - **`mcp_server`:** an MCP server that exposes the store to any MCP host as tools, resources and prompts, with its own case store.
 - **`agent`:** a Claude agent that works the ticket queue through the MCP server, with a human approval gate on anything that moves money.
 - **`evals`:** 50 tickets with known right answers, graded deterministically on outcome and amount, plus an LLM judge for reply quality.
@@ -49,7 +49,7 @@ flowchart TD
     agent["<b>agent</b><br/>Claude tool-use loop<br/>+ approval gate"]
     mcp["<b>mcp_server</b><br/>tools · resources · prompts"]
     cases[("cases DB<br/>case state")]
-    store["<b>store</b><br/>FastAPI · refund policy R1–R8"]
+    store["<b>store</b><br/>FastAPI · refund policy R1–R9"]
     db[("store DB<br/>Postgres 18")]
     evals["<b>evals</b><br/>50 tickets · grader · judge"]
 
@@ -254,7 +254,7 @@ Mistakes are caught as early and as cheaply as possible. Each layer is a backsto
 │   ├── store/            FastAPI + Postgres backend
 │   │   ├── src/store/
 │   │   │   ├── models.py     SQLAlchemy models (the schema)
-│   │   │   ├── policy.py     refund rules R1–R8 as pure functions
+│   │   │   ├── policy.py     refund rules R1–R9 as pure functions
 │   │   │   ├── seed/         deterministic seed world
 │   │   │   └── api/          FastAPI app: schemas, routes, errors, auth
 │   │   ├── alembic/          migrations (the schema's source of truth)

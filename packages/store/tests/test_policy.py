@@ -1,4 +1,4 @@
-"""R1-R8 as pure functions. These need no database.
+"""R1-R9 as pure functions. These need no database.
 
 Two halves: the seed scenarios checked against the outcomes their notes promise
 (the same answers the eval tickets will expect), then the edges one at a time.
@@ -297,6 +297,48 @@ def test_replacement_is_an_r2_remedy_only():
     with pytest.raises(PolicyError) as error:
         plan_replacement(delivered(31), D, AS_OF)
     assert error.value.code == "not_eligible"
+
+
+# --- R9: one remedy per item ----------------------------------------------------------
+
+
+@pytest.mark.parametrize("reason", list(Reason))
+def test_r9_a_replaced_item_is_not_eligible_for_anything(reason):
+    result = check_eligibility(delivered(5, replacement_id=3), reason, AS_OF)
+    assert (result.eligible, result.rule, result.remedies) == (False, "R9", ())
+    assert "Already replaced (replacement 3)" in result.explanation
+
+
+@pytest.mark.parametrize("plan", ["refund", "replacement"])
+def test_r9_a_replaced_item_gets_no_refund_and_no_second_replacement(plan):
+    facts = delivered(5, replacement_id=3)
+    with pytest.raises(PolicyError) as error:
+        if plan == "refund":
+            plan_refund(facts, D, AS_OF, 1000)
+        else:
+            plan_replacement(facts, D, AS_OF)
+    assert error.value.code == "already_replaced"
+    assert error.value.details == {"rule": "R9", "replacement_id": 3}
+
+
+def test_r9_a_partly_refunded_item_can_be_refunded_but_not_replaced():
+    facts = delivered(5, price=1400, qty=4, refunded_cents=1400)  # r8-partial's mugs
+    result = check_eligibility(facts, D, AS_OF)
+    assert (result.rule, result.remedies, result.max_refund_cents) == ("R2", (Remedy.REFUND,), 4200)
+    assert "no replacement (R9)" in result.explanation
+    assert plan_refund(facts, D, AS_OF, 4200).rule == "R2"
+    with pytest.raises(PolicyError) as error:
+        plan_replacement(facts, D, AS_OF)
+    assert error.value.code == "remedy_not_allowed"
+    assert error.value.details == {"rule": "R9", "remedies": ["refund"]}
+    assert "$14.00 of this item was already refunded" in error.value.message
+
+
+def test_r9_a_partly_refunded_item_outside_r2_is_refused_as_before():
+    """R5 never offers a replacement, refunded or not: the message names R5, not R9."""
+    with pytest.raises(PolicyError) as error:
+        plan_replacement(delivered(40, refunded_cents=1000), F, AS_OF)
+    assert (error.value.code, error.value.details["rule"]) == ("remedy_not_allowed", "R5")
 
 
 def test_cancel_refunds_what_is_left_on_every_line():

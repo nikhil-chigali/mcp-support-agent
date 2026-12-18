@@ -31,7 +31,7 @@ class RefundEligibility(BaseModel):
     reason: Reason
     as_of: date = Field(description="The date the policy was judged on.")
     eligible: bool
-    rule: str | None = Field(description="The policy rule that applies (R1-R6); null if none.")
+    rule: str | None = Field(description="The policy rule that applies (R1-R9); null if none.")
     remedies: list[Remedy] = Field(description="What may be offered; empty when not eligible.")
     method: RefundMethod | None = Field(description="How a refund would be paid.")
     paid_cents: int = Field(description="Paid for the line. Integer cents.")

@@ -13,7 +13,7 @@ from .conftest import AUTH
 
 def test_every_rule_has_a_section():
     headings = re.findall(r"^## (R\d) · ", render_refund_policy(), flags=re.MULTILINE)
-    assert headings == [f"R{n}" for n in range(1, 9)]
+    assert headings == [f"R{n}" for n in range(1, 10)]
 
 
 def test_the_numbers_match_the_rules():

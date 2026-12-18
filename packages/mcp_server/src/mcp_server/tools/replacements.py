@@ -6,7 +6,8 @@ store decides. A replacement covers the whole line, so there is no quantity. `re
 out of the key on purpose: a different reason for the same line in the same case is a 409
 (`idempotency_conflict`), not a second replacement.
 
-The store doesn't yet stop a second replacement for a line from another case (#46).
+Each item gets one remedy (R9, #46): the store refuses a second replacement from any case
+(`already_replaced`), and a replacement for an item that was partly refunded.
 """
 
 from typing import Annotated
@@ -89,8 +90,10 @@ def register(server: MCPServer) -> None:
 
         Use it when check_refund_eligibility lists replacement among the remedies and the
         customer would rather have a new one than their money back (only damaged or
-        defective items, within 30 days). It replaces the whole line. Don't also refund the
-        same item. The store checks again and refuses a replacement it doesn't allow.
+        defective items, within 30 days). It replaces the whole line. Each item gets one
+        remedy: an item that was replaced can't be refunded or replaced again, and one that
+        was partly refunded can't be replaced. The store checks again and refuses a
+        replacement it doesn't allow.
 
         Calling it again with the same item in the same case is safe: one replacement is sent,
         and the result says replayed.

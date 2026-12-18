@@ -77,7 +77,7 @@ def test_change_of_mind_on_day_30_has_the_full_shape(client: TestClient, scenari
         ("day-31-skillet", "defective", "R5", 6400, ["refund"]),
         ("r4-overdue-10", "not_delivered", "R4", 3800, ["refund"]),
         ("lost", "not_delivered", "R4", 6400, ["refund"]),
-        ("r8-partial", "damaged", "R2", 4200, ["refund", "replacement"]),
+        ("r8-partial", "damaged", "R2", 4200, ["refund"]),  # partly refunded: no replacement (R9)
         ("r1-not-shipped", "damaged", "R1", 4999, ["cancel"]),
     ],
 )

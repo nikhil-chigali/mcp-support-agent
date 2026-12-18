@@ -360,6 +360,9 @@ def load_item(session: Session, order_item_id: int, *, lock: bool = False) -> Lo
         qty=item.qty,
         refunded_cents=item.refunded_cents,
         order_refunded_cents=order_refunded_cents(session, order.id),
+        replacement_id=session.scalar(
+            select(Replacement.id).where(Replacement.order_item_id == item.id)
+        ),
     )
     return LoadedItem(item=item, order=order, facts=facts)
 

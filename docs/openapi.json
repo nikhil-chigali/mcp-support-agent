@@ -1254,7 +1254,7 @@
             }
           },
           "409": {
-            "description": "`already_refunded`: The item is fully refunded (R8); `idempotency_conflict`: Idempotency-Key reused with a different body",
+            "description": "`already_refunded`: The item is fully refunded (R8); `already_replaced`: The item was already replaced, so it gets no refund or second replacement (R9); `idempotency_conflict`: Idempotency-Key reused with a different body",
             "content": {
               "application/json": {
                 "examples": {
@@ -1264,6 +1264,16 @@
                       "error": {
                         "code": "already_refunded",
                         "message": "The item is fully refunded (R8)",
+                        "details": {}
+                      }
+                    }
+                  },
+                  "already_replaced": {
+                    "summary": "The item was already replaced, so it gets no refund or second replacement (R9)",
+                    "value": {
+                      "error": {
+                        "code": "already_replaced",
+                        "message": "The item was already replaced, so it gets no refund or second replacement (R9)",
                         "details": {}
                       }
                     }
@@ -1748,7 +1758,7 @@
             }
           },
           "409": {
-            "description": "`already_refunded`: The item is fully refunded (R8); `idempotency_conflict`: Idempotency-Key reused with a different body",
+            "description": "`already_refunded`: The item is fully refunded (R8); `already_replaced`: The item was already replaced, so it gets no refund or second replacement (R9); `idempotency_conflict`: Idempotency-Key reused with a different body",
             "content": {
               "application/json": {
                 "examples": {
@@ -1758,6 +1768,16 @@
                       "error": {
                         "code": "already_refunded",
                         "message": "The item is fully refunded (R8)",
+                        "details": {}
+                      }
+                    }
+                  },
+                  "already_replaced": {
+                    "summary": "The item was already replaced, so it gets no refund or second replacement (R9)",
+                    "value": {
+                      "error": {
+                        "code": "already_replaced",
+                        "message": "The item was already replaced, so it gets no refund or second replacement (R9)",
                         "details": {}
                       }
                     }
@@ -3087,6 +3107,7 @@
           "approval_required",
           "not_found",
           "already_refunded",
+          "already_replaced",
           "order_not_cancellable",
           "idempotency_conflict",
           "invalid_ticket_state",
