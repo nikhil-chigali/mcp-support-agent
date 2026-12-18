@@ -38,6 +38,7 @@ async def test_the_server_starts_on_stdio_and_lists_its_tools() -> None:
         "list_orders",
         "get_order",
         "check_refund_eligibility",
+        "issue_refund",
     ]
 
 

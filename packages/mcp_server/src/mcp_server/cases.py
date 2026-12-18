@@ -13,6 +13,7 @@ Cases live in this process's memory: a restart forgets them, and a second server
 database, without changing what the tools see.
 """
 
+import hashlib
 import secrets
 from dataclasses import dataclass, field
 
@@ -56,3 +57,19 @@ class CaseBook:
                 "and use the case_id it returns; never make one up."
             )
         return case
+
+
+KEY_SEPARATOR = "\x1f"  # ASCII unit separator: can't appear in a case id or a number
+
+
+def idempotency_key(case: Case, tool: str, *parts: int | str) -> str:
+    """The `Idempotency-Key` for one write: the same case, tool and parts give the same key.
+
+    The model never sees or sets it. Repeating a write with the same arguments in the same
+    case sends the same key, so the store replays its first answer instead of acting twice.
+    A different case, or a different amount, is a different key: a new attempt that the store
+    judges on its own. The separator keeps ("1", "23") and ("12", "3") apart. Hex SHA-256 is
+    64 characters, well inside the store's 200.
+    """
+    material = KEY_SEPARATOR.join([case.case_id, tool, *(str(p) for p in parts)])
+    return hashlib.sha256(material.encode()).hexdigest()
