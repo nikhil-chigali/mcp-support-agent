@@ -79,7 +79,7 @@ READ_TOOLS = {"find_customer", "list_orders", "get_order", "check_refund_eligibi
 async def test_the_read_tools_are_listed_read_only(client: Client) -> None:
     tools = {t.name: t for t in (await client.list_tools()).tools}
 
-    assert set(tools) == READ_TOOLS | {"open_case"}
+    assert set(tools) == READ_TOOLS | {"open_case", "issue_refund"}
     for tool in (tools[name] for name in READ_TOOLS):
         assert tool.annotations is not None
         assert tool.annotations.read_only_hint is True, tool.name
