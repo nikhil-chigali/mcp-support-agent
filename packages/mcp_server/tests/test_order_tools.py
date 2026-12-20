@@ -178,7 +178,7 @@ async def test_an_unknown_customer_says_where_to_get_the_id(
     assert result.is_error
     assert text(result) == (
         "Error executing tool list_orders: No customer with id 999. (store error: not_found)"
-        " Check the customer_id: find_customer gives it."
+        " Next: Check the customer_id: find_customer gives it."
     )
 
 

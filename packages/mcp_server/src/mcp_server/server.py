@@ -35,7 +35,7 @@ issue_refund or create_replacement with the case_id. An order that hasn't shippe
 called off whole with cancel_order. Finish with reply_to_ticket, or escalate_ticket when \
 a person must decide. The store enforces the refund policy and computes every \
 amount: never promise a refund the store hasn't confirmed. Amounts are integer cents \
-(4999 = $49.99)."""
+(4999 = $49.99). A failed call ends with "Next:", what to do about it."""
 
 
 def build_server(make_store: StoreFactory) -> MCPServer[AppContext]:
