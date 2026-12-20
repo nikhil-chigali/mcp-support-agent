@@ -123,7 +123,7 @@ def register(server: MCPServer) -> None:
         Sending the same text again in the same case is safe: it is posted once, and the
         result says replayed. An escalated or resolved ticket can't be replied to.
         """
-        case = require_case(ctx, case_id)
+        case = await require_case(ctx, case_id)
         key = idempotency_key(case, REPLY, message)
         with store_errors():
             written = await store(ctx).post_message(
@@ -173,7 +173,7 @@ def register(server: MCPServer) -> None:
         Calling it again with the same reason and summary is safe and changes nothing; a
         different one is refused.
         """
-        case = require_case(ctx, case_id)
+        case = await require_case(ctx, case_id)
         body = EscalateRequest(reason=reason, summary=summary)
         with store_errors():
             written = await store(ctx).escalate_ticket(case.ticket_id, body, case_id=case.case_id)

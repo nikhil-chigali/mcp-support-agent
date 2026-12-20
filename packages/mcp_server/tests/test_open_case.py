@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from mcp.client import Client
 
-from mcp_server.context import ToolContext, require_case
+from mcp_server.context import ToolContext, memory_cases, require_case
 from mcp_server.context import store as store_client
 from mcp_server.server import build_server
 from mcp_server.store_models import EscalateRequest
@@ -79,10 +79,10 @@ async def test_the_same_ticket_gets_the_same_case(client: Client, store: FakeSto
 
 
 async def test_case_ids_are_not_predictable(store: FakeStore, settings: Settings) -> None:
-    """Each server process issues its own: two servers open the same ticket differently."""
+    """Ids are random: two empty case books give the same ticket different ids."""
     ids = set()
     for _ in range(2):
-        async with Client(build_server(lambda: store.client(settings))) as client:
+        async with Client(build_server(lambda: store.client(settings), memory_cases)) as client:
             ids.add((await open_case(client))["case_id"])
 
     assert len(ids) == 2
@@ -113,11 +113,11 @@ async def test_an_unknown_ticket_is_a_readable_error(client: Client, store: Fake
 @pytest.fixture
 async def probe(store: FakeStore, settings: Settings):
     """The server plus a stand-in write tool that does what #39–#41's tools will do."""
-    server = build_server(lambda: store.client(settings))
+    server = build_server(lambda: store.client(settings), memory_cases)
 
     @server.tool()
     async def probe_write(ctx: ToolContext, case_id: str) -> str:
-        case = require_case(ctx, case_id)
+        case = await require_case(ctx, case_id)
         await store_client(ctx).escalate_ticket(
             case.ticket_id, EscalateRequest(reason="r", summary="s"), case_id=case.case_id
         )

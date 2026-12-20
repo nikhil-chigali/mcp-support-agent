@@ -117,7 +117,7 @@ def register(server: MCPServer) -> None:
         once, and the result says replayed. A refund that takes the order's total refunded
         over $200 needs a manager's approval, which this tool can't get yet: it is refused.
         """
-        case = require_case(ctx, case_id)
+        case = await require_case(ctx, case_id)
         key = idempotency_key(case, TOOL, order_item_id, amount_cents)
         body = RefundCreate(order_item_id=order_item_id, amount_cents=amount_cents, reason=reason)
         with store_errors(

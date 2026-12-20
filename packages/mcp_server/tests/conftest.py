@@ -1,21 +1,34 @@
-"""Shared fixtures for the MCP server tests: settings, and a store faked at the transport.
+"""Shared fixtures for the MCP server tests: settings, a store faked at the transport, and
+the case store's test database.
 
 `FakeStore` stands in for the network (`httpx2.MockTransport`): each request is recorded, and
 answered by the next queued reply, or by a valid sample body for its path. No test here
 talks to a real store or imports `store`.
+
+Tool tests keep cases in memory (`memory_cases`). Tests of the Postgres case book use
+`cases_test_url`: `cases_test`, migrated to head and emptied before each test. Without
+Postgres they skip; CI sets `MCP_REQUIRE_DB=1`, which turns that skip into a failure.
 """
 
 import json
+import os
 import re
+import subprocess
+import sys
 from collections import deque
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Callable, Generator
+from pathlib import Path
 from typing import Any
 
 import httpx2
 import pytest
 from mcp.client import Client
 from mcp.types import CallToolResult
+from sqlalchemy import create_engine
+from sqlalchemy import text as sql
+from sqlalchemy.exc import OperationalError
 
+from mcp_server.context import memory_cases
 from mcp_server.server import build_server
 from mcp_server.settings import Settings
 from mcp_server.store_client import StoreClient
@@ -229,10 +242,53 @@ async def client(store: FakeStore, settings: Settings) -> AsyncGenerator[Client]
     `Client(server)` runs the whole protocol in process: tool listing, argument validation,
     structured results and isError, exactly as a host would see them.
     """
-    async with Client(build_server(lambda: store.client(settings))) as client:
+    async with Client(build_server(lambda: store.client(settings), memory_cases)) as client:
         yield client
 
 
 def text(result: CallToolResult) -> str:
     """A tool result's text rendering: what a host that ignores structure shows the model."""
     return " ".join(getattr(block, "text", "") for block in result.content)
+
+
+# ---- the case store's test database -----------------------------------------------------------
+
+CASES_TEST_URL = os.environ.get(
+    "MCP_TEST_CASES_DATABASE_URL",
+    "postgresql+psycopg://cases_app:cases_app@localhost:5432/cases_test",
+)
+MCP_SERVER_PACKAGE = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(scope="session")
+def migrated_cases_test() -> str:
+    """`cases_test`, migrated to head; skipped without Postgres unless MCP_REQUIRE_DB is set."""
+    engine = create_engine(CASES_TEST_URL)
+    try:
+        with engine.connect():
+            pass
+    except OperationalError:
+        if os.environ.get("MCP_REQUIRE_DB"):
+            raise
+        pytest.skip("cases_test is not reachable; run `just up`")
+    finally:
+        engine.dispose()
+    # A subprocess, because alembic's env.py reads MCP_CASES_DATABASE_URL at import.
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=MCP_SERVER_PACKAGE,
+        env={**os.environ, "MCP_CASES_DATABASE_URL": CASES_TEST_URL},
+        check=True,
+        capture_output=True,
+    )
+    return CASES_TEST_URL
+
+
+@pytest.fixture
+def cases_test_url(migrated_cases_test: str) -> Generator[str]:
+    """The URL of an empty, migrated `cases_test`: each test starts with no cases."""
+    engine = create_engine(migrated_cases_test)
+    with engine.begin() as conn:
+        conn.execute(sql("TRUNCATE cases"))
+    engine.dispose()
+    yield migrated_cases_test

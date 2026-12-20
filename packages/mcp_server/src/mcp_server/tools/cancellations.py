@@ -105,7 +105,7 @@ def register(server: MCPServer) -> None:
         the order's total over $200 needs a manager's approval, which this tool can't get
         yet: it is refused.
         """
-        case = require_case(ctx, case_id)
+        case = await require_case(ctx, case_id)
         key = idempotency_key(case, TOOL, order_id)
         with store_errors(
             not_found="Check the order_id: list_orders gives it, and it is not an item's id."
