@@ -70,8 +70,8 @@ Each layer talks only to the one below it. `mcp_server` never imports `store`, a
 | 0 · Setup | uv workspace, Postgres in Docker, CI, hooks | ✅ done |
 | 1 · Backend | schema and migrations, deterministic seed, refund policy, the store API (reads, money writes, tickets, reset, fault injection), `just serve-store` | ✅ done |
 | 2 · Read-only MCP server | `find_customer`, `list_orders`, `get_order`, `check_refund_eligibility` over stdio; MCP Inspector; Claude Desktop | ✅ done |
-| 3 · Write tools | refund, cancel, replace, reply, escalate; idempotency (so far: the store client's writes, `open_case`, `issue_refund`, `cancel_order`, `create_replacement`, `reply_to_ticket`, `escalate_ticket`, a next step on every tool error; left: the Desktop check) | 🔄 in progress |
-| 4 · State and elicitation | cases, `input_required`, resources, prompts | ⬜ |
+| 3 · Write tools | `open_case`, `issue_refund`, `cancel_order`, `create_replacement`, `reply_to_ticket`, `escalate_ticket`; idempotency keys from the case; a next step on every tool error | ✅ done |
+| 4 · State and elicitation | cases, `input_required`, resources, prompts (so far: the case store in the `cases` database) | 🔄 in progress |
 | 5 · Agent v1 | tool-use loop, approval gate, queue runner | ⬜ |
 | 6 · Evals | ticket set, grader, LLM judge, baseline | ⬜ |
 | 7 · Deploy and break it | Streamable HTTP, fault-injection runs | ⬜ |
@@ -107,7 +107,7 @@ uv run pre-commit install
 
 # 4. Start Postgres, create the schema, load the seed data
 just up        # first start runs docker/postgres/init: databases + roles
-just migrate   # alembic upgrade head on the dev database
+just migrate   # alembic upgrade head on the dev store and cases databases
 just seed      # 40 customers, 120 orders; prints where each scenario landed
 
 # 5. Check that everything works
@@ -142,6 +142,7 @@ Role passwords equal the role names: fine for a database that listens on `127.0.
 | `MCP_STORE_API_KEY` | none: the MCP server won't start | the MCP server's key for the store; must be the `mcp-server` key in `STORE_API_KEYS` |
 | `MCP_STORE_URL` | `http://127.0.0.1:8000` | where the MCP server finds the store |
 | `MCP_STORE_TIMEOUT_SECONDS` | `10` | the MCP server's timeout per store request |
+| `MCP_CASES_DATABASE_URL` | the local `cases` database as `cases_app` | where the MCP server keeps its cases; it must be migrated (`just migrate`) or the server won't start |
 
 **Every request gets 401?** The store fails closed: with no keys it refuses everything. Copy the `STORE_API_KEYS` and `STORE_ADMIN_API_KEY` lines from `.env.example` into your `.env` (or set your own, 16+ characters each), restart `just serve-store`, and send the key as the `X-API-Key` header (the **Authorize** button in `/docs`).
 
@@ -200,9 +201,9 @@ Restart Claude Desktop after editing the file (quit it fully, not just close the
 | `just down` | stop it; data is kept in the volume |
 | `just reset-db` | delete the volume, re-run the init script, migrate *(asks first)* |
 | `just psql [db]` | open psql in the container; `db` defaults to `store` |
-| `just migrate` | apply all migrations to the dev database |
+| `just migrate` | apply all migrations to the dev databases (`store`, then `cases`) |
 | `just seed` | wipe the dev database and load the seed world |
-| `just migration-check` | on `store_test`: down to base, up to head, `alembic check`, and back again |
+| `just migration-check` | on `store_test` and `cases_test`: down to base, up to head, `alembic check`, and back again |
 
 ### Run
 

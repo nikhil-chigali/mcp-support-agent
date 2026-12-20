@@ -6,6 +6,7 @@ import pytest
 from mcp.client import Client
 from mcp.types import Implementation
 
+from mcp_server.context import memory_cases
 from mcp_server.server import build_server
 
 from .conftest import FakeStore, Settings
@@ -33,7 +34,7 @@ async def test_the_agreed_version_is_logged_once(
 ) -> None:
     caplog.set_level(logging.INFO, logger=LOGGER)
     async with Client(
-        build_server(lambda: store.client(settings)),
+        build_server(lambda: store.client(settings), memory_cases),
         mode=mode,
         client_info=Implementation(name="test-host", version="9.9"),
     ) as client:

@@ -98,7 +98,7 @@ def register(server: MCPServer) -> None:
         Calling it again with the same item in the same case is safe: one replacement is sent,
         and the result says replayed.
         """
-        case = require_case(ctx, case_id)
+        case = await require_case(ctx, case_id)
         key = idempotency_key(case, TOOL, order_item_id)
         body = ReplacementCreate(order_item_id=order_item_id, reason=reason)
         with store_errors(

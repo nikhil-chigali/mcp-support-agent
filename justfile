@@ -2,6 +2,7 @@
 
 # Throwaway database for migration checks; `downgrade base` drops every table.
 store_test_url := "postgresql+psycopg://store_app:store_app@localhost:5432/store_test"
+cases_test_url := "postgresql+psycopg://cases_app:cases_app@localhost:5432/cases_test"
 
 default:
     @just --list
@@ -27,21 +28,27 @@ reset-db:
 psql db="store":
     docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d {{db}}'
 
-# Apply all migrations to the dev database
+# Apply all migrations to the dev databases: the store's, then the MCP server's case store
 migrate:
     cd packages/store && uv run alembic upgrade head
+    cd packages/mcp_server && uv run alembic upgrade head
 
 # Wipe the dev database and load the seed world; prints where each scenario landed
 seed:
     cd packages/store && uv run python -m store.seed
 
-# Prove migrations match the models and downgrade cleanly (runs on store_test only)
+# Prove migrations match the models and downgrade cleanly (store_test and cases_test only)
 migration-check:
     cd packages/store && STORE_DATABASE_URL={{store_test_url}} uv run alembic downgrade base
     cd packages/store && STORE_DATABASE_URL={{store_test_url}} uv run alembic upgrade head
     cd packages/store && STORE_DATABASE_URL={{store_test_url}} uv run alembic check
     cd packages/store && STORE_DATABASE_URL={{store_test_url}} uv run alembic downgrade base
     cd packages/store && STORE_DATABASE_URL={{store_test_url}} uv run alembic upgrade head
+    cd packages/mcp_server && MCP_CASES_DATABASE_URL={{cases_test_url}} uv run alembic downgrade base
+    cd packages/mcp_server && MCP_CASES_DATABASE_URL={{cases_test_url}} uv run alembic upgrade head
+    cd packages/mcp_server && MCP_CASES_DATABASE_URL={{cases_test_url}} uv run alembic check
+    cd packages/mcp_server && MCP_CASES_DATABASE_URL={{cases_test_url}} uv run alembic downgrade base
+    cd packages/mcp_server && MCP_CASES_DATABASE_URL={{cases_test_url}} uv run alembic upgrade head
 
 # --- Code -------------------------------------------------------------------
 

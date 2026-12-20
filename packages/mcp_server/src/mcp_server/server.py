@@ -1,8 +1,8 @@
 """The Hearth & Kettle support MCP server (official `mcp` SDK, protocol 2026-07-28).
 
-`build_server` wires the tools to a store client; `main` builds that client from the
-`MCP_*` settings and serves over stdio. stdout carries the protocol, so nothing else may
-print there: logs go to stderr.
+`build_server` wires the tools to a store client and a case book. `main` builds both from the
+`MCP_*` settings, checks the case store is reachable and migrated, and serves over stdio.
+stdout carries the protocol, so nothing else may print there: logs go to stderr.
 """
 
 import logging
@@ -11,7 +11,8 @@ from importlib.metadata import version
 
 from mcp.server.mcpserver import MCPServer
 
-from mcp_server.context import AppContext, StoreFactory, lifespan_for
+from mcp_server.case_db import CaseStoreError, check_case_store, postgres_cases
+from mcp_server.context import AppContext, CasesFactory, StoreFactory, lifespan_for
 from mcp_server.protocol_log import LogProtocolVersion
 from mcp_server.settings import ConfigError, load_settings
 from mcp_server.store_client import StoreClient
@@ -38,13 +39,13 @@ amount: never promise a refund the store hasn't confirmed. Amounts are integer c
 (4999 = $49.99). A failed call ends with "Next:", what to do about it."""
 
 
-def build_server(make_store: StoreFactory) -> MCPServer[AppContext]:
+def build_server(make_store: StoreFactory, make_cases: CasesFactory) -> MCPServer[AppContext]:
     server: MCPServer[AppContext] = MCPServer(
         "hearth-and-kettle-support",
         title="Hearth & Kettle support",
         version=version("mcp-server"),  # from pyproject.toml; hosts show it as serverInfo
         instructions=INSTRUCTIONS,
-        lifespan=lifespan_for(make_store),
+        lifespan=lifespan_for(make_store, make_cases),
         middleware=[LogProtocolVersion()],
     )
     cases.register(server)
@@ -65,7 +66,10 @@ def main() -> None:
     logging.getLogger("httpx2").setLevel(logging.WARNING)
     try:
         settings = load_settings()
-    except ConfigError as e:
+        check_case_store(settings.cases_database_url)
+    except (ConfigError, CaseStoreError) as e:
         print(e, file=sys.stderr)
         sys.exit(2)
-    build_server(lambda: StoreClient(settings)).run("stdio")
+    build_server(
+        lambda: StoreClient(settings), lambda: postgres_cases(settings.cases_database_url)
+    ).run("stdio")

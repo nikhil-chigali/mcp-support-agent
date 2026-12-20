@@ -95,5 +95,5 @@ def register(server: MCPServer) -> None:
         """
         with store_errors(not_found="Check the ticket_id: it is the number of the ticket."):
             ticket = await store(ctx).get_ticket(ticket_id)
-        case, new = cases(ctx).open(ticket.id)
+        case, new = await cases(ctx).open(ticket.id)
         return opened(case, ticket, new=new)
