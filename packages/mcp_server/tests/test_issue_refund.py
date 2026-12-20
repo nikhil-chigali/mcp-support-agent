@@ -263,6 +263,29 @@ async def test_a_refund_that_may_have_happened_is_sent_once_and_says_repeating_i
     assert len(refund_requests(store)) == 1  # never retried by the server
 
 
+async def test_after_a_lost_response_the_same_call_replays_with_the_same_key(
+    client: Client, store: FakeStore
+) -> None:
+    """The store committed, then the answer was lost (a 500): the retry the message invites
+    sends the same key, so the store replays the refund instead of making a second one."""
+    case_id = await open_case(client)
+    store.then(json_reply(500, envelope("internal", "Internal error.")))
+    store.then(refunded(replayed=True))
+
+    lost = await refund(client, case_id)
+    retried = await refund(client, case_id)
+
+    assert lost.is_error is True
+    assert "Try once more" in text(lost)
+    assert "exactly the same arguments is safe" in text(lost)
+    assert retried.is_error is False, text(retried)
+    assert retried.structured_content is not None
+    assert retried.structured_content["replayed"] is True
+    first, second = refund_requests(store)
+    assert first.headers["Idempotency-Key"] == second.headers["Idempotency-Key"]
+    assert first.content == second.content
+
+
 async def test_a_plain_refusal_doesnt_say_it_may_have_happened(
     client: Client, store: FakeStore
 ) -> None:
