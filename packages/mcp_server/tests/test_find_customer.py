@@ -20,8 +20,8 @@ JANES = [
 ]
 
 
-async def find(client: Client, **arguments: Any) -> CallToolResult:
-    return await client.call_tool("find_customer", arguments)
+async def find(client: Client, case_id: str, **arguments: Any) -> CallToolResult:
+    return await client.call_tool("find_customer", {"case_id": case_id, **arguments})
 
 
 # ---- what a host sees ------------------------------------------------------------------------
@@ -33,7 +33,8 @@ async def test_the_tool_is_listed_read_only_with_its_schemas(client: Client) -> 
     assert tool.annotations is not None
     assert tool.annotations.read_only_hint is True
     assert tool.annotations.open_world_hint is False
-    assert set(tool.input_schema["properties"]) == {"email", "name"}  # no ctx
+    assert set(tool.input_schema["properties"]) == {"case_id", "email", "name"}  # no ctx
+    assert tool.input_schema["required"] == ["case_id"]
     assert tool.output_schema is not None
     assert set(tool.output_schema["properties"]) == {"matches", "summary"}
     assert tool.description and "Search by email whenever the ticket has one" in tool.description
@@ -42,10 +43,12 @@ async def test_the_tool_is_listed_read_only_with_its_schemas(client: Client) -> 
 # ---- results ---------------------------------------------------------------------------------
 
 
-async def test_a_name_search_masks_every_email(client: Client, store: FakeStore) -> None:
+async def test_a_name_search_masks_every_email(
+    case_id: str, client: Client, store: FakeStore
+) -> None:
     store.then(json_reply(200, {"customers": JANES}))
 
-    result = await find(client, name="Jane")
+    result = await find(client, case_id, name="Jane")
 
     assert not result.is_error
     assert result.structured_content is not None
@@ -62,8 +65,10 @@ async def test_a_name_search_masks_every_email(client: Client, store: FakeStore)
     assert dict(store.requests[0].url.params) == {"name": "Jane"}
 
 
-async def test_an_email_search_shows_the_email(client: Client, store: FakeStore) -> None:
-    result = await find(client, email="JANE@example.com")
+async def test_an_email_search_shows_the_email(
+    case_id: str, client: Client, store: FakeStore
+) -> None:
+    result = await find(client, case_id, email="JANE@example.com")
 
     assert not result.is_error
     assert result.structured_content == {
@@ -80,10 +85,12 @@ async def test_an_email_search_shows_the_email(client: Client, store: FakeStore)
     assert dict(store.requests[0].url.params) == {"email": "JANE@example.com"}
 
 
-async def test_no_match_is_an_empty_list_not_an_error(client: Client, store: FakeStore) -> None:
+async def test_no_match_is_an_empty_list_not_an_error(
+    case_id: str, client: Client, store: FakeStore
+) -> None:
     store.then(json_reply(200, {"customers": []}))
 
-    result = await find(client, email="nobody@example.com")
+    result = await find(client, case_id, email="nobody@example.com")
 
     assert not result.is_error
     assert result.structured_content is not None
@@ -95,9 +102,9 @@ async def test_no_match_is_an_empty_list_not_an_error(client: Client, store: Fak
     "arguments", [{}, {"email": "a@example.com", "name": "Jane"}], ids=["neither", "both"]
 )
 async def test_exactly_one_of_email_or_name(
-    client: Client, store: FakeStore, arguments: dict[str, str]
+    case_id: str, client: Client, store: FakeStore, arguments: dict[str, str]
 ) -> None:
-    result = await find(client, **arguments)
+    result = await find(client, case_id, **arguments)
 
     assert result.is_error
     assert "Send exactly one of email or name." in text(result)
@@ -108,9 +115,9 @@ async def test_exactly_one_of_email_or_name(
 
 
 async def test_a_one_letter_name_is_refused_before_the_store(
-    client: Client, store: FakeStore
+    case_id: str, client: Client, store: FakeStore
 ) -> None:
-    result = await find(client, name="J")
+    result = await find(client, case_id, name="J")
 
     assert result.is_error
     assert "at least 2 characters" in text(result)
@@ -118,13 +125,13 @@ async def test_a_one_letter_name_is_refused_before_the_store(
 
 
 async def test_a_store_error_is_a_tool_error_with_its_details(
-    client: Client, store: FakeStore
+    case_id: str, client: Client, store: FakeStore
 ) -> None:
     """The store's 400 says only "Invalid request."; the details say what was wrong."""
     problem = {"loc": ["query", "name"], "msg": "String should have at least 2 characters"}
     store.then(json_reply(400, envelope("validation_error", "Invalid request.", errors=[problem])))
 
-    result = await find(client, name="Jane")
+    result = await find(client, case_id, name="Jane")
 
     assert result.is_error
     assert result.structured_content is None
@@ -134,7 +141,9 @@ async def test_a_store_error_is_a_tool_error_with_its_details(
     ) in text(result)
 
 
-async def test_the_retry_hint_is_not_repeated(client: Client, store: FakeStore) -> None:
+async def test_the_retry_hint_is_not_repeated(
+    case_id: str, client: Client, store: FakeStore
+) -> None:
     store.then(
         json_reply(
             429,
@@ -143,38 +152,44 @@ async def test_the_retry_hint_is_not_repeated(client: Client, store: FakeStore) 
         )
     )
 
-    result = await find(client, name="Jane")
+    result = await find(client, case_id, name="Jane")
 
     assert text(result).lower().count("retry after") == 1
 
 
-async def test_a_long_rate_limit_says_when_to_retry(client: Client, store: FakeStore) -> None:
+async def test_a_long_rate_limit_says_when_to_retry(
+    case_id: str, client: Client, store: FakeStore
+) -> None:
     store.then(
         json_reply(429, envelope("rate_limited", "Too many requests."), {"Retry-After": "30"})
     )
 
-    result = await find(client, name="Jane")
+    result = await find(client, case_id, name="Jane")
 
     assert result.is_error
     assert "Retry after 30 seconds." in text(result)
 
 
-async def test_an_unreachable_store_is_a_tool_error(client: Client, store: FakeStore) -> None:
+async def test_an_unreachable_store_is_a_tool_error(
+    case_id: str, client: Client, store: FakeStore
+) -> None:
     store.then(httpx2.ConnectError("Connection refused"))
 
-    result = await find(client, email="jane@example.com")
+    result = await find(client, case_id, email="jane@example.com")
 
     assert result.is_error
     assert "Could not reach the store" in text(result)
     assert "(store error: unreachable)" in text(result)
 
 
-async def test_a_renamed_field_is_a_tool_error(client: Client, store: FakeStore) -> None:
+async def test_a_renamed_field_is_a_tool_error(
+    case_id: str, client: Client, store: FakeStore
+) -> None:
     renamed = {**CUSTOMER, "mail": CUSTOMER["email"]}
     del renamed["email"]
     store.then(json_reply(200, {"customers": [renamed]}))
 
-    result = await find(client, email="jane@example.com")
+    result = await find(client, case_id, email="jane@example.com")
 
     assert result.is_error
     assert "(store error: bad_response)" in text(result)

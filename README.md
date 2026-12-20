@@ -71,7 +71,7 @@ Each layer talks only to the one below it. `mcp_server` never imports `store`, a
 | 1 · Backend | schema and migrations, deterministic seed, refund policy, the store API (reads, money writes, tickets, reset, fault injection), `just serve-store` | ✅ done |
 | 2 · Read-only MCP server | `find_customer`, `list_orders`, `get_order`, `check_refund_eligibility` over stdio; MCP Inspector; Claude Desktop | ✅ done |
 | 3 · Write tools | `open_case`, `issue_refund`, `cancel_order`, `create_replacement`, `reply_to_ticket`, `escalate_ticket`; idempotency keys from the case; a next step on every tool error | ✅ done |
-| 4 · State and elicitation | cases, `input_required`, resources, prompts (so far: the case store in the `cases` database) | 🔄 in progress |
+| 4 · State and elicitation | cases, `input_required`, resources, prompts (so far: the case store in the `cases` database; cases record when the ticket was filed, and every tool call is logged against its case) | 🔄 in progress |
 | 5 · Agent v1 | tool-use loop, approval gate, queue runner | ⬜ |
 | 6 · Evals | ticket set, grader, LLM judge, baseline | ⬜ |
 | 7 · Deploy and break it | Streamable HTTP, fault-injection runs | ⬜ |

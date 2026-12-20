@@ -14,7 +14,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
-from mcp_server.cases import idempotency_key
+from mcp_server.cases import CaseId, idempotency_key
 from mcp_server.context import ToolContext, require_case, store
 from mcp_server.errors import store_errors
 from mcp_server.store_client import Written
@@ -86,9 +86,7 @@ def register(server: MCPServer) -> None:
     )
     async def cancel_order(
         ctx: ToolContext,
-        case_id: Annotated[
-            str, Field(min_length=1, description="The case_id open_case returned for the ticket.")
-        ],
+        case_id: CaseId,
         order_id: Annotated[
             int, Field(ge=1, description="The order's order_id from list_orders or get_order.")
         ],

@@ -1,12 +1,12 @@
 """`check_refund_eligibility`: what the refund policy allows for one item and reason.
 
-The store decides (R1-R8 live in its `policy.py`); this tool only asks. The store recomputes
+The store decides (R1-R9 live in its `policy.py`); this tool only asks. The store recomputes
 the same verdict on every refund and refuses anything above `max_refund_cents`, so this is a
 preview the model plans with, not a permission it holds.
 
-No `as_of` is sent until cases exist (decided Dec 13, #28): the store judges as of its own
-today, which `FROZEN_NOW` pins for evals. From Phase 4 the server sends the ticket's
-`created_at`; the model never supplies it.
+The tool takes the case, and the server sends the case's `as_of` (the date the ticket was
+filed, #52), so an item is judged on the day the customer wrote in, not the store's today.
+The model never supplies it.
 """
 
 from datetime import date
@@ -16,7 +16,8 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
-from mcp_server.context import ToolContext, store
+from mcp_server.cases import CaseId
+from mcp_server.context import ToolContext, require_case, store
 from mcp_server.errors import store_errors
 from mcp_server.store_models import Eligibility, Reason, RefundMethod, Remedy
 
@@ -56,6 +57,7 @@ def register(server: MCPServer) -> None:
     )
     async def check_refund_eligibility(
         ctx: ToolContext,
+        case_id: CaseId,
         order_item_id: Annotated[
             int,
             Field(ge=1, description="An item's order_item_id from get_order, not an order_id."),
@@ -72,11 +74,14 @@ def register(server: MCPServer) -> None:
         An ineligible item is a normal result (eligible false, with the explanation), not an
         error. Amounts are integer cents.
         """
+        case = await require_case(ctx, case_id)
         with store_errors(
             not_found=(
                 "Check the order_item_id: it is an item's id from get_order or list_orders, "
                 "not an order_id."
             )
         ):
-            eligibility = await store(ctx).check_eligibility(order_item_id, reason)
+            eligibility = await store(ctx).check_eligibility(
+                order_item_id, reason, as_of=case.as_of
+            )
         return verdict(eligibility)

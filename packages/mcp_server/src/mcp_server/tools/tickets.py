@@ -19,7 +19,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
-from mcp_server.cases import idempotency_key
+from mcp_server.cases import CaseId, idempotency_key
 from mcp_server.context import ToolContext, require_case, store
 from mcp_server.errors import store_errors
 from mcp_server.store_client import Written
@@ -32,7 +32,6 @@ from mcp_server.store_models import (
 )
 
 REPLY = "reply_to_ticket"
-CASE_ID = Field(min_length=1, description="The case_id open_case returned for the ticket.")
 ONE_LINE = r"^[^\r\n]*\S[^\r\n]*$"  # not blank, no line breaks
 
 
@@ -104,7 +103,7 @@ def register(server: MCPServer) -> None:
     )
     async def reply_to_ticket(
         ctx: ToolContext,
-        case_id: Annotated[str, CASE_ID],
+        case_id: CaseId,
         message: Annotated[
             str,
             Field(
@@ -145,7 +144,7 @@ def register(server: MCPServer) -> None:
     )
     async def escalate_ticket(
         ctx: ToolContext,
-        case_id: Annotated[str, CASE_ID],
+        case_id: CaseId,
         reason: Annotated[
             str,
             Field(

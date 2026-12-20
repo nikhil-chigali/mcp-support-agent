@@ -7,6 +7,7 @@ back readable, with the numbers in cents.
 
 import json
 import re
+from datetime import date
 from typing import Any
 
 import httpx2
@@ -15,7 +16,15 @@ from mcp.client import Client
 
 from mcp_server.cases import Case, idempotency_key
 
-from .conftest import REFUND_OUT, TICKET_OPEN, FakeStore, envelope, json_reply, text
+from .conftest import (
+    REFUND_OUT,
+    TICKET_FILED_ON,
+    TICKET_OPEN,
+    FakeStore,
+    envelope,
+    json_reply,
+    text,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -96,7 +105,8 @@ async def test_a_refund_sends_the_case_and_a_derived_key(client: Client, store: 
     assert request.method == "POST"
     assert request.headers["X-Case-Id"] == case_id
     assert SHA256_HEX.fullmatch(request.headers["Idempotency-Key"])
-    assert json.loads(request.content) == REFUND  # no as_of, approved_by or method
+    # The server adds the case's as_of; no approved_by, and no method (the store picks it).
+    assert json.loads(request.content) == {**REFUND, "as_of": TICKET_FILED_ON}
     assert result.structured_content == {
         "refund_id": 88,
         "order_item_id": 31,
@@ -164,7 +174,7 @@ async def test_another_case_or_amount_is_another_key(client: Client, store: Fake
 
 
 def test_the_key_keeps_its_parts_apart() -> None:
-    case = Case(case_id="case_0123456789abcdef", ticket_id=40)
+    case = Case(case_id="case_0123456789abcdef", ticket_id=40, as_of=date(2026, 5, 31))
 
     assert idempotency_key(case, "issue_refund", 1, 23) != idempotency_key(
         case, "issue_refund", 12, 3

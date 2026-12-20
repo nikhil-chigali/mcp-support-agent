@@ -7,6 +7,8 @@ can find several (the seed has three Janes).
 Emails are masked in name-search results (decided Dec 13, #27), so the emails of customers
 who didn't write in never reach the model. An email search shows the email in full: the
 model sent it, so masking it would hide nothing.
+
+It takes the case (`case_id`), like every tool after `open_case` (settled Dec 20, #52).
 """
 
 from datetime import datetime
@@ -17,7 +19,8 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
-from mcp_server.context import ToolContext, store
+from mcp_server.cases import CaseId
+from mcp_server.context import ToolContext, require_case, store
 from mcp_server.errors import store_errors
 from mcp_server.store_models import Customer
 
@@ -71,6 +74,7 @@ def register(server: MCPServer) -> None:
     )
     async def find_customer(
         ctx: ToolContext,
+        case_id: CaseId,
         email: Annotated[
             str | None,
             Field(description="The account email; exact match, case-insensitive."),
@@ -83,7 +87,7 @@ def register(server: MCPServer) -> None:
             ),
         ] = None,
     ) -> FoundCustomers:
-        """Find the customer a ticket is about. Use this first, before anything else.
+        """Find the customer a ticket is about: the first step after open_case.
 
         Search by email whenever the ticket has one: it finds exactly the right account.
         Search by name only when there is no email. A name can match several people, whose
@@ -92,6 +96,7 @@ def register(server: MCPServer) -> None:
 
         Returns customer_id, which the order tools take.
         """
+        await require_case(ctx, case_id)
         if (email is None) == (name is None):
             raise ToolError("Send exactly one of email or name.")
         with store_errors():

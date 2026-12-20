@@ -21,7 +21,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
-from mcp_server.cases import idempotency_key
+from mcp_server.cases import CaseId, idempotency_key
 from mcp_server.context import ToolContext, require_case, store
 from mcp_server.errors import store_errors
 from mcp_server.store_client import Written
@@ -87,9 +87,7 @@ def register(server: MCPServer) -> None:
     )
     async def issue_refund(
         ctx: ToolContext,
-        case_id: Annotated[
-            str, Field(min_length=1, description="The case_id open_case returned for the ticket.")
-        ],
+        case_id: CaseId,
         order_item_id: Annotated[
             int,
             Field(ge=1, description="An item's order_item_id from get_order, not an order_id."),
@@ -119,7 +117,12 @@ def register(server: MCPServer) -> None:
         """
         case = await require_case(ctx, case_id)
         key = idempotency_key(case, TOOL, order_item_id, amount_cents)
-        body = RefundCreate(order_item_id=order_item_id, amount_cents=amount_cents, reason=reason)
+        body = RefundCreate(
+            order_item_id=order_item_id,
+            amount_cents=amount_cents,
+            reason=reason,
+            as_of=case.as_of,
+        )
         with store_errors(
             not_found=(
                 "Check the order_item_id: it is an item's id from get_order or list_orders, "

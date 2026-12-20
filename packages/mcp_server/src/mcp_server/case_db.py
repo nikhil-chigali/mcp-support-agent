@@ -12,19 +12,29 @@ or whose tables are behind the code, stops with a message saying what to do.
 import logging
 from collections.abc import AsyncGenerator, Generator
 from contextlib import asynccontextmanager, contextmanager
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from alembic.script import ScriptDirectory
 from mcp.server.mcpserver.exceptions import ToolError
-from sqlalchemy import DateTime, MetaData, String, create_engine, func, select, text
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    Identity,
+    MetaData,
+    String,
+    create_engine,
+    func,
+    select,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from mcp_server.cases import Case, new_case_id
+from mcp_server.cases import Case, ToolCall, new_case_id
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +62,23 @@ class CaseRecord(Base):
     case_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     # Unique: one case per ticket, also across server processes.
     ticket_id: Mapped[int] = mapped_column(unique=True)
+    # When the ticket was filed: the store judges the case's requests as of this day.
+    as_of: Mapped[date]
     opened_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class ToolCallRecord(Base):
+    """One tool call made under a case: what the model asked, and whether it worked."""
+
+    __tablename__ = "tool_calls"
+
+    id: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    case_id: Mapped[str] = mapped_column(ForeignKey("cases.case_id"), index=True)
+    tool: Mapped[str] = mapped_column(String(64))
+    arguments: Mapped[dict[str, object]] = mapped_column(JSONB)
+    # The error text the model read; NULL when the call succeeded.
+    error: Mapped[str | None]
+    called_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class PostgresCaseBook:
@@ -61,7 +87,7 @@ class PostgresCaseBook:
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
 
-    async def open(self, ticket_id: int) -> tuple[Case, bool]:
+    async def open(self, ticket_id: int, as_of: date) -> tuple[Case, bool]:
         """Insert a case unless the ticket has one, then return the ticket's case.
 
         `ON CONFLICT DO NOTHING` makes a second process racing on the same ticket wait for the
@@ -69,29 +95,58 @@ class PostgresCaseBook:
         """
         new = (
             insert(CaseRecord)
-            .values(case_id=new_case_id(), ticket_id=ticket_id)
+            .values(case_id=new_case_id(), ticket_id=ticket_id, as_of=as_of)
             .on_conflict_do_nothing(index_elements=[CaseRecord.ticket_id])
-            .returning(CaseRecord.case_id)
+            .returning(CaseRecord.case_id, CaseRecord.as_of)
         )
         with case_store_errors():
             async with self._engine.begin() as conn:
-                if (case_id := await conn.scalar(new)) is not None:
-                    return Case(case_id=case_id, ticket_id=ticket_id), True
-                existing = await conn.scalar(
-                    select(CaseRecord.case_id).where(CaseRecord.ticket_id == ticket_id)
-                )
+                if (row := (await conn.execute(new)).first()) is not None:
+                    return Case(case_id=row.case_id, ticket_id=ticket_id, as_of=row.as_of), True
+                existing = (
+                    await conn.execute(
+                        select(CaseRecord.case_id, CaseRecord.as_of).where(
+                            CaseRecord.ticket_id == ticket_id
+                        )
+                    )
+                ).first()
         if existing is None:  # the row that conflicted is gone: nothing deletes cases
             raise RuntimeError(f"ticket {ticket_id} conflicted but has no case")
-        return Case(case_id=existing, ticket_id=ticket_id), False
+        return Case(case_id=existing.case_id, ticket_id=ticket_id, as_of=existing.as_of), False
 
     async def get(self, case_id: str) -> Case | None:
-        query = select(CaseRecord.case_id, CaseRecord.ticket_id).where(
+        query = select(CaseRecord.case_id, CaseRecord.ticket_id, CaseRecord.as_of).where(
             CaseRecord.case_id == case_id
         )
         with case_store_errors():
             async with self._engine.connect() as conn:
                 row = (await conn.execute(query)).first()
-        return None if row is None else Case(case_id=row.case_id, ticket_id=row.ticket_id)
+        if row is None:
+            return None
+        return Case(case_id=row.case_id, ticket_id=row.ticket_id, as_of=row.as_of)
+
+    async def record_call(self, case_id: str, call: ToolCall) -> None:
+        """Insert one log row; raises `SQLAlchemyError` if it fails (the caller logs it)."""
+        async with self._engine.begin() as conn:
+            await conn.execute(
+                insert(ToolCallRecord).values(
+                    case_id=case_id,
+                    tool=call.tool,
+                    arguments=dict(call.arguments),
+                    error=call.error,
+                )
+            )
+
+    async def calls(self, case_id: str) -> list[ToolCall]:
+        query = (
+            select(ToolCallRecord.tool, ToolCallRecord.arguments, ToolCallRecord.error)
+            .where(ToolCallRecord.case_id == case_id)
+            .order_by(ToolCallRecord.id)
+        )
+        with case_store_errors():
+            async with self._engine.connect() as conn:
+                rows = (await conn.execute(query)).all()
+        return [ToolCall(tool=r.tool, arguments=r.arguments, error=r.error) for r in rows]
 
 
 @asynccontextmanager
