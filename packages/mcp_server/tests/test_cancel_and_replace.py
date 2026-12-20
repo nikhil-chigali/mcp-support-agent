@@ -16,6 +16,7 @@ from mcp.client import Client
 from .conftest import (
     CANCEL_OUT,
     REPLACEMENT_OUT,
+    TICKET_FILED_ON,
     TICKET_OPEN,
     FakeStore,
     envelope,
@@ -194,7 +195,11 @@ async def test_a_replacement_sends_the_case_and_a_derived_key(
     assert request.url.path == "/v1/replacements"
     assert request.headers["X-Case-Id"] == case_id
     assert SHA256_HEX.fullmatch(request.headers["Idempotency-Key"])
-    assert json.loads(request.content) == {"order_item_id": 31, "reason": "damaged"}
+    assert json.loads(request.content) == {
+        "order_item_id": 31,
+        "reason": "damaged",
+        "as_of": TICKET_FILED_ON,  # the case's, never the model's
+    }
     assert result.structured_content == {
         "replacement_id": 9,
         "order_item_id": 31,

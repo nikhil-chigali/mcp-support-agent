@@ -5,7 +5,7 @@ The result also carries the ticket itself, including the sender's email: that is
 `find_customer` should search for next.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 
 from mcp.server.mcpserver import MCPServer
@@ -95,5 +95,5 @@ def register(server: MCPServer) -> None:
         """
         with store_errors(not_found="Check the ticket_id: it is the number of the ticket."):
             ticket = await store(ctx).get_ticket(ticket_id)
-        case, new = await cases(ctx).open(ticket.id)
+        case, new = await cases(ctx).open(ticket.id, as_of=ticket.created_at.astimezone(UTC).date())
         return opened(case, ticket, new=new)

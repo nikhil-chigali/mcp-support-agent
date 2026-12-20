@@ -246,6 +246,20 @@ async def client(store: FakeStore, settings: Settings) -> AsyncGenerator[Client]
         yield client
 
 
+TICKET_FILED_ON = "2026-05-31"
+"""The sample ticket's `created_at` as a date: the `as_of` a case opened on it records."""
+
+
+@pytest.fixture
+async def case_id(client: Client, store: FakeStore) -> str:
+    """A case opened on the sample ticket (40). Its store request is then forgotten, so a test
+    sees only the requests of the tools it calls."""
+    result = await client.call_tool("open_case", {"ticket_id": 40})
+    assert result.structured_content is not None, text(result)
+    store.requests.clear()
+    return result.structured_content["case_id"]
+
+
 def text(result: CallToolResult) -> str:
     """A tool result's text rendering: what a host that ignores structure shows the model."""
     return " ".join(getattr(block, "text", "") for block in result.content)
@@ -289,6 +303,6 @@ def cases_test_url(migrated_cases_test: str) -> Generator[str]:
     """The URL of an empty, migrated `cases_test`: each test starts with no cases."""
     engine = create_engine(migrated_cases_test)
     with engine.begin() as conn:
-        conn.execute(sql("TRUNCATE cases"))
+        conn.execute(sql("TRUNCATE cases, tool_calls"))
     engine.dispose()
     yield migrated_cases_test

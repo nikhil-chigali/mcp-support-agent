@@ -11,6 +11,7 @@ from .conftest import (
     ORDER_DETAIL,
     ORDER_ITEM,
     ORDER_SUMMARY,
+    TICKET_FILED_ON,
     FakeStore,
     envelope,
     json_reply,
@@ -56,8 +57,8 @@ INELIGIBLE = {
 }
 
 
-async def call(client: Client, tool: str, **arguments: Any) -> CallToolResult:
-    return await client.call_tool(tool, arguments)
+async def call(client: Client, case_id: str, tool: str, **arguments: Any) -> CallToolResult:
+    return await client.call_tool(tool, {"case_id": case_id, **arguments})
 
 
 def structured(result: CallToolResult) -> dict[str, Any]:
@@ -97,15 +98,19 @@ async def test_the_read_tools_are_listed_read_only(client: Client) -> None:
 @pytest.mark.parametrize(
     ("tool", "arguments", "required"),
     [
-        ("list_orders", {"customer_id", "status"}, ["customer_id"]),
-        ("get_order", {"order_id"}, ["order_id"]),
-        ("check_refund_eligibility", {"order_item_id", "reason"}, ["order_item_id", "reason"]),
+        ("list_orders", {"case_id", "customer_id", "status"}, ["case_id", "customer_id"]),
+        ("get_order", {"case_id", "order_id"}, ["case_id", "order_id"]),
+        (
+            "check_refund_eligibility",
+            {"case_id", "order_item_id", "reason"},
+            ["case_id", "order_item_id", "reason"],
+        ),
     ],
 )
-async def test_the_model_sees_no_case_id_or_as_of(
+async def test_the_model_sends_the_case_but_never_as_of(
     client: Client, tool: str, arguments: set[str], required: list[str]
 ) -> None:
-    """Decided Dec 13 (#28): case_id comes with open_case, as_of from the case (Phase 4)."""
+    """#52: every tool after open_case takes the case; as_of comes from the case."""
     [listed] = [t for t in (await client.list_tools()).tools if t.name == tool]
 
     assert set(listed.input_schema["properties"]) == arguments
@@ -124,8 +129,10 @@ async def test_the_reason_is_an_enum_the_model_can_read(client: Client) -> None:
 # ---- list_orders -----------------------------------------------------------------------------
 
 
-async def test_list_orders_renames_ids_for_the_model(client: Client, store: FakeStore) -> None:
-    content = structured(await call(client, "list_orders", customer_id=7))
+async def test_list_orders_renames_ids_for_the_model(
+    case_id: str, client: Client, store: FakeStore
+) -> None:
+    content = structured(await call(client, case_id, "list_orders", customer_id=7))
 
     assert content == {
         "customer_id": 7,
@@ -148,20 +155,26 @@ async def test_list_orders_renames_ids_for_the_model(client: Client, store: Fake
     assert dict(store.requests[0].url.params) == {"customer_id": "7"}
 
 
-async def test_list_orders_passes_the_status_filter(client: Client, store: FakeStore) -> None:
+async def test_list_orders_passes_the_status_filter(
+    case_id: str, client: Client, store: FakeStore
+) -> None:
     store.then(json_reply(200, {"orders": []}))
 
-    content = structured(await call(client, "list_orders", customer_id=7, status="shipped"))
+    content = structured(
+        await call(client, case_id, "list_orders", customer_id=7, status="shipped")
+    )
 
     assert dict(store.requests[0].url.params) == {"customer_id": "7", "status": "shipped"}
     assert content["orders"] == []
     assert content["summary"] == "Customer 7 has no shipped orders."
 
 
-async def test_several_orders_tell_the_model_not_to_guess(client: Client, store: FakeStore) -> None:
+async def test_several_orders_tell_the_model_not_to_guess(
+    case_id: str, client: Client, store: FakeStore
+) -> None:
     store.then(json_reply(200, {"orders": [ORDER_SUMMARY, {**ORDER_SUMMARY, "id": 11}]}))
 
-    content = structured(await call(client, "list_orders", customer_id=7))
+    content = structured(await call(client, case_id, "list_orders", customer_id=7))
 
     assert [o["order_id"] for o in content["orders"]] == [12, 11]
     assert content["summary"].startswith("2 orders, newest first.")
@@ -169,11 +182,11 @@ async def test_several_orders_tell_the_model_not_to_guess(client: Client, store:
 
 
 async def test_an_unknown_customer_says_where_to_get_the_id(
-    client: Client, store: FakeStore
+    case_id: str, client: Client, store: FakeStore
 ) -> None:
     store.then(not_found("No customer with id 999.", customer_id=999))
 
-    result = await call(client, "list_orders", customer_id=999)
+    result = await call(client, case_id, "list_orders", customer_id=999)
 
     assert result.is_error
     assert text(result) == (
@@ -183,9 +196,9 @@ async def test_an_unknown_customer_says_where_to_get_the_id(
 
 
 async def test_an_id_below_one_is_refused_before_the_store(
-    client: Client, store: FakeStore
+    case_id: str, client: Client, store: FakeStore
 ) -> None:
-    result = await call(client, "list_orders", customer_id=0)
+    result = await call(client, case_id, "list_orders", customer_id=0)
 
     assert result.is_error
     assert store.requests == []
@@ -194,7 +207,9 @@ async def test_an_id_below_one_is_refused_before_the_store(
 # ---- get_order -------------------------------------------------------------------------------
 
 
-async def test_get_order_shows_everything_done_so_far(client: Client, store: FakeStore) -> None:
+async def test_get_order_shows_everything_done_so_far(
+    case_id: str, client: Client, store: FakeStore
+) -> None:
     refunded_item = {**ORDER_ITEM, "refunded_cents": 1000, "remaining_cents": 3999}
     store.then(
         json_reply(
@@ -210,7 +225,7 @@ async def test_get_order_shows_everything_done_so_far(client: Client, store: Fak
         )
     )
 
-    content = structured(await call(client, "get_order", order_id=12))
+    content = structured(await call(client, case_id, "get_order", order_id=12))
 
     assert content["order_id"] == 12
     assert content["customer_id"] == 7
@@ -259,10 +274,12 @@ async def test_get_order_shows_everything_done_so_far(client: Client, store: Fak
     assert store.requests[0].url.path == "/v1/orders/12"
 
 
-async def test_an_unknown_order_says_where_to_get_the_id(client: Client, store: FakeStore) -> None:
+async def test_an_unknown_order_says_where_to_get_the_id(
+    case_id: str, client: Client, store: FakeStore
+) -> None:
     store.then(not_found("No order with id 999.", order_id=999))
 
-    result = await call(client, "get_order", order_id=999)
+    result = await call(client, case_id, "get_order", order_id=999)
 
     assert result.is_error
     assert "No order with id 999." in text(result)
@@ -273,24 +290,26 @@ async def test_an_unknown_order_says_where_to_get_the_id(client: Client, store: 
 
 
 async def test_an_eligible_item_gives_the_rule_and_the_maximum(
-    client: Client, store: FakeStore
+    case_id: str, client: Client, store: FakeStore
 ) -> None:
     content = structured(
-        await call(client, "check_refund_eligibility", order_item_id=31, reason="damaged")
+        await call(client, case_id, "check_refund_eligibility", order_item_id=31, reason="damaged")
     )
 
     assert content == ELIGIBILITY
     assert store.requests[0].url.path == "/v1/order-items/31/eligibility"
-    # No as_of until cases exist: the store judges as of its own today.
-    assert dict(store.requests[0].url.params) == {"reason": "damaged"}
+    # The case's as_of (the day the ticket was filed), not the store's today.
+    assert dict(store.requests[0].url.params) == {"reason": "damaged", "as_of": TICKET_FILED_ON}
 
 
 async def test_an_ineligible_item_is_a_result_not_an_error(
-    client: Client, store: FakeStore
+    case_id: str, client: Client, store: FakeStore
 ) -> None:
     store.then(json_reply(200, INELIGIBLE))
 
-    result = await call(client, "check_refund_eligibility", order_item_id=31, reason="changed_mind")
+    result = await call(
+        client, case_id, "check_refund_eligibility", order_item_id=31, reason="changed_mind"
+    )
 
     content = structured(result)
     assert content["eligible"] is False
@@ -301,18 +320,24 @@ async def test_an_ineligible_item_is_a_result_not_an_error(
 
 
 async def test_a_reason_outside_the_list_is_refused_before_the_store(
-    client: Client, store: FakeStore
+    case_id: str, client: Client, store: FakeStore
 ) -> None:
-    result = await call(client, "check_refund_eligibility", order_item_id=31, reason="broken")
+    result = await call(
+        client, case_id, "check_refund_eligibility", order_item_id=31, reason="broken"
+    )
 
     assert result.is_error
     assert store.requests == []
 
 
-async def test_an_unknown_item_warns_against_an_order_id(client: Client, store: FakeStore) -> None:
+async def test_an_unknown_item_warns_against_an_order_id(
+    case_id: str, client: Client, store: FakeStore
+) -> None:
     store.then(not_found("No order item with id 12.", order_item_id=12))
 
-    result = await call(client, "check_refund_eligibility", order_item_id=12, reason="damaged")
+    result = await call(
+        client, case_id, "check_refund_eligibility", order_item_id=12, reason="damaged"
+    )
 
     assert result.is_error
     assert text(result).endswith(
@@ -332,11 +357,11 @@ CALLS = [
 
 @pytest.mark.parametrize(("tool", "arguments"), CALLS, ids=[c[0] for c in CALLS])
 async def test_a_store_error_is_a_tool_error(
-    client: Client, store: FakeStore, tool: str, arguments: dict[str, Any]
+    case_id: str, client: Client, store: FakeStore, tool: str, arguments: dict[str, Any]
 ) -> None:
     store.then(json_reply(401, envelope("unauthorized", "Missing or unknown API key.")))
 
-    result = await call(client, tool, **arguments)
+    result = await call(client, case_id, tool, **arguments)
 
     assert result.is_error
     assert result.structured_content is None
@@ -346,7 +371,7 @@ async def test_a_store_error_is_a_tool_error(
 
 @pytest.mark.parametrize(("tool", "arguments"), CALLS, ids=[c[0] for c in CALLS])
 async def test_a_renamed_field_is_a_tool_error(
-    client: Client, store: FakeStore, tool: str, arguments: dict[str, Any]
+    case_id: str, client: Client, store: FakeStore, tool: str, arguments: dict[str, Any]
 ) -> None:
     """The store's `rename` fault: a field we read is missing, so it's an error, not a None."""
     body = {"orders": [{**ORDER_SUMMARY, "status_": "delivered"}]}
@@ -360,7 +385,7 @@ async def test_a_renamed_field_is_a_tool_error(
     }[tool]
     store.then(json_reply(200, renamed))
 
-    result = await call(client, tool, **arguments)
+    result = await call(client, case_id, tool, **arguments)
 
     assert result.is_error
     assert "(store error: bad_response)" in text(result)

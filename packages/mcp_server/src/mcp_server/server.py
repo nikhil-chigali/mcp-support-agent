@@ -11,6 +11,7 @@ from importlib.metadata import version
 
 from mcp.server.mcpserver import MCPServer
 
+from mcp_server.call_log import LogToolCalls
 from mcp_server.case_db import CaseStoreError, check_case_store, postgres_cases
 from mcp_server.context import AppContext, CasesFactory, StoreFactory, lifespan_for
 from mcp_server.protocol_log import LogProtocolVersion
@@ -29,7 +30,7 @@ from mcp_server.tools import (
 
 INSTRUCTIONS = """\
 Support tools for Hearth & Kettle, an online kitchenware store. Start every ticket with \
-open_case, which returns the ticket and a case_id that every write needs. Then \
+open_case, which returns the ticket and a case_id that every other tool needs. Then \
 find_customer (by the ticket's email), and list_orders and get_order to find the order it is \
 about. Before offering any refund or replacement, call check_refund_eligibility; then \
 issue_refund or create_replacement with the case_id. An order that hasn't shipped can be \
@@ -46,7 +47,7 @@ def build_server(make_store: StoreFactory, make_cases: CasesFactory) -> MCPServe
         version=version("mcp-server"),  # from pyproject.toml; hosts show it as serverInfo
         instructions=INSTRUCTIONS,
         lifespan=lifespan_for(make_store, make_cases),
-        middleware=[LogProtocolVersion()],
+        middleware=[LogProtocolVersion(), LogToolCalls()],
     )
     cases.register(server)
     customers.register(server)
